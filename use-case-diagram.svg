@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1650" height="1480" viewBox="0 0 1650 1480" role="img" aria-labelledby="title description">
+  <title id="title">Open Pothole Tracker use case diagram</title>
+  <desc id="description">One system boundary contains 13 use cases in public, account, and detection and report groups. Actors are outside the boundary. Capture and submit detection includes permission handling and image analysis.</desc>
+  <defs>
+    <style>
+      .page { fill: #ffffff; }
+      .system { fill: #ffffff; stroke: #263548; stroke-width: 2.5; }
+      .band { fill: #f4f8fc; }
+      .divider { stroke: #bed0e0; stroke-width: 1.5; }
+      .oval { fill: #ffffff; stroke: #12619a; stroke-width: 2.2; }
+      .association { fill: none; stroke: #43576a; stroke-width: 2; }
+      .include { fill: none; stroke: #8b4d16; stroke-width: 2.2; stroke-dasharray: 9 6; marker-end: url(#arrow); }
+      .heading { fill: #193149; font: 700 23px Arial, sans-serif; }
+      .group { fill: #43617b; font: 700 17px Arial, sans-serif; letter-spacing: 0.3px; }
+      .case { fill: #142536; font: 17px Arial, sans-serif; text-anchor: middle; }
+      .actor-label { fill: #142536; font: 16px Arial, sans-serif; text-anchor: middle; }
+      .include-label { fill: #8b4d16; font: 15px Arial, sans-serif; }
+      .note { fill: #425668; font: 15px Arial, sans-serif; }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0 1 L 9 5 L 0 9" fill="none" stroke="#8b4d16" stroke-width="1.7" />
+    </marker>
+    <g id="person" fill="none" stroke="#263548" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-25" r="10" />
+      <path d="M 0 -15 V 20 M -21 0 H 21 M 0 20 L -18 46 M 0 20 L 18 46" />
+    </g>
+  </defs>
+
+  <rect class="page" width="1650" height="1480" />
+  <rect class="system" x="310" y="35" width="1010" height="1375" rx="4" />
+  <text class="heading" x="340" y="76">Open Pothole Tracker</text>
+  <rect class="band" x="328" y="98" width="974" height="316" />
+  <rect class="band" x="328" y="432" width="974" height="335" />
+  <rect class="band" x="328" y="785" width="974" height="605" />
+  <line class="divider" x1="328" y1="423" x2="1302" y2="423" />
+  <line class="divider" x1="328" y1="776" x2="1302" y2="776" />
+  <text class="group" x="346" y="126">PUBLIC ACCESS</text>
+  <text class="group" x="346" y="460">ACCOUNTS</text>
+  <text class="group" x="346" y="813">DETECTION AND REPORTS</text>
+
+  <!-- Actor associations; these end at individual use cases. -->
+  <path class="association" d="M 165 226 L 530 158 M 165 226 L 530 225 M 165 226 L 530 292 M 165 226 L 530 359" />
+  <path class="association" d="M 165 526 L 530 516 M 165 526 L 530 587" />
+  <path class="association" d="M 165 690 L 530 658 M 165 690 L 530 729" />
+  <path class="association" d="M 165 1010 L 530 865 M 165 1010 L 530 1195" />
+  <path class="association" d="M 165 1322 L 530 1320" />
+  <path class="association" d="M 1390 1113 L 910 990" />
+
+  <!-- Included behavior is kept to the right of the reporting use cases. -->
+  <path class="include" d="M 970 856 H 1030 V 944 H 970" />
+  <path class="include" d="M 970 874 H 1090 V 1010 H 970" />
+  <text class="include-label" x="1038" y="925">«include»</text>
+  <text class="include-label" x="1098" y="996">«include»</text>
+
+  <!-- Public use cases. -->
+  <ellipse class="oval" cx="750" cy="158" rx="220" ry="28" />
+  <text class="case" x="750" y="164">UC-2  View public pothole map</text>
+  <ellipse class="oval" cx="750" cy="225" rx="220" ry="28" />
+  <text class="case" x="750" y="231">UC-5  Find claim resources</text>
+  <ellipse class="oval" cx="750" cy="292" rx="220" ry="28" />
+  <text class="case" x="750" y="298">UC-7  Receive detection updates</text>
+  <ellipse class="oval" cx="750" cy="359" rx="220" ry="28" />
+  <text class="case" x="750" y="354"><tspan x="750">UC-10  Plan a route and use</tspan><tspan x="750" dy="20">driving mode</tspan></text>
+
+  <!-- Account use cases. -->
+  <ellipse class="oval" cx="750" cy="516" rx="220" ry="28" />
+  <text class="case" x="750" y="522">UC-6a  Sign up</text>
+  <ellipse class="oval" cx="750" cy="587" rx="220" ry="28" />
+  <text class="case" x="750" y="593">UC-6b  Log in</text>
+  <ellipse class="oval" cx="750" cy="658" rx="220" ry="28" />
+  <text class="case" x="750" y="664">UC-6c  Log out</text>
+  <ellipse class="oval" cx="750" cy="729" rx="220" ry="28" />
+  <text class="case" x="750" y="735">UC-6d  Manage own profile</text>
+
+  <!-- Detection and report use cases. -->
+  <ellipse class="oval" cx="750" cy="865" rx="220" ry="29" />
+  <text class="case" x="750" y="871">UC-1  Capture and submit detection</text>
+  <ellipse class="oval" cx="750" cy="944" rx="220" ry="29" />
+  <text class="case" x="750" y="939"><tspan x="750">UC-8  Grant camera and</tspan><tspan x="750" dy="20">location access</tspan></text>
+  <ellipse class="oval" cx="750" cy="1010" rx="220" ry="29" />
+  <text class="case" x="750" y="1016">UC-9  Analyze camera input</text>
+  <ellipse class="oval" cx="750" cy="1195" rx="220" ry="29" />
+  <text class="case" x="750" y="1201">UC-3  Confirm existing report</text>
+  <ellipse class="oval" cx="750" cy="1320" rx="220" ry="34" />
+  <text class="case" x="750" y="1314"><tspan x="750">UC-4  Review and verify or</tspan><tspan x="750" dy="20">reject report</tspan></text>
+
+  <!-- Human actors and one external detection service. -->
+  <use href="#person" x="130" y="206" />
+  <text class="actor-label" x="130" y="280"><tspan x="130">Any site user</tspan><tspan x="130" dy="19">(public access)</tspan></text>
+  <use href="#person" x="130" y="506" />
+  <text class="actor-label" x="130" y="580"><tspan x="130">Visitor</tspan><tspan x="130" dy="19">(signed out)</tspan></text>
+  <use href="#person" x="130" y="670" />
+  <text class="actor-label" x="130" y="744"><tspan x="130">Registered user</tspan><tspan x="130" dy="19">(signed in)</tspan></text>
+  <use href="#person" x="130" y="990" />
+  <text class="actor-label" x="130" y="1064"><tspan x="130">Registered user</tspan><tspan x="130" dy="19">(signed in)</tspan></text>
+  <use href="#person" x="130" y="1302" />
+  <text class="actor-label" x="130" y="1376">Administrator</text>
+  <rect x="1390" y="1113" width="170" height="58" rx="4" fill="#ffffff" stroke="#263548" stroke-width="2" />
+  <text class="actor-label" x="1475" y="1137"><tspan x="1475">Detection</tspan><tspan x="1475" dy="19">service</tspan></text>
+
+  <text class="note" x="310" y="1450">Registered users and administrators also have public access; administrators can perform registered-user actions.</text>
+</svg>

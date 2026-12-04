@@ -2,104 +2,77 @@
 
 **Project:** Open Pothole Tracker
 
-**Version:** 2.2
+**Version:** Final
 **Authors:** Linh Nguyen, Thien Le, Vinh Do, Hoang Vu, Quang Minh Nguyen
-
-**Status:** Current requirements and design; implementation does not establish verification.
 
 ## 1. Overview and scope
 
-Open Pothole Tracker is intended to let people detect potholes from device camera input, associate detections with GPS coordinates, view reports on a shared interactive map, receive timely updates, confirm whether a pothole remains, and let administrators review reports. Visitors should also be able to find pothole claim resources. The target is a mobile-friendly web application.
+Open Pothole Tracker is a mobile-friendly web app for finding and reporting potholes. A signed-in user can take a road photo with their device camera and submit it with GPS coordinates. The app checks the photo for potholes and shows reports on a shared map. People can see new reports, confirm whether a pothole is still there, and plan a route with nearby pothole warnings. Administrators review reports, and visitors can find links to pothole claim resources.
 
-**Actors:** visitor (no account), registered user, administrator, and the external detection service/model. Administrators also have registered-user capabilities. “Report” below means a stored pothole record; “detection” means a camera-analysis result that may create or update a report.
+**Actors:** A visitor is not signed in. A registered user is signed in, and an administrator can also do everything a registered user can do. The detection service checks submitted images. In this report, a "report" is a saved pothole record, while a "detection" is the result of checking an image.
 
 ## 2. Functional requirements
 
-Each requirement describes a user-visible capability at a high level. The lead and supporting modules identify where the work belongs; several flows require integration across team members. Priorities describe proposed scope.
-
 | ID | Priority | Functional requirement | Lead module / member | Supporting module(s) |
 | --- | --- | --- | --- | --- |
-| FR-01 | High | Users shall be able to create accounts, sign in and out, and manage their profiles. | Authentication and accounts — Hoang Vu | Backend API — Linh Nguyen |
-| FR-02 | High | Visitors and users shall be able to explore an interactive map and view pothole details by location. | Frontend and map — Thien Le | Geospatial — Vinh Do; backend API — Linh Nguyen |
-| FR-04 | High | Users shall be able to capture road footage with their device camera and share their location for detection. | Camera, GPS, and geospatial — Vinh Do | Frontend — Thien Le |
-| FR-05 | High | The system shall analyze submitted camera data for potholes and return detection results. | AI detection — Quang Minh Nguyen | Camera/GPS — Vinh Do; backend API — Linh Nguyen |
-| FR-06 | High | The system shall store and retrieve pothole reports with their location, detection information, and images. | Backend, database, and APIs — Linh Nguyen | AI detection — Quang Minh Nguyen; geospatial — Vinh Do |
-| FR-09 | High | Users shall be able to confirm whether a pothole is still present and view community feedback. | Crowdsourcing — Linh Nguyen | Frontend — Thien Le |
-| FR-10 | High | Administrators shall be able to review reports, images, and confirmations in a dashboard and verify, reject, or manage reports. | Administration — Hoang Vu | Backend/API — Linh Nguyen; frontend — Thien Le |
-| FR-11 | High | The system shall restrict account, confirmation, and administrative actions according to user identity and role. | Authentication and authorization — Hoang Vu | Backend API — Linh Nguyen |
-| FR-07 | Medium | The system shall support nearby-pothole lookup and handling of duplicate reports. | Geospatial — Vinh Do | Backend/database — Linh Nguyen |
-| FR-08 | Medium | Users shall receive real-time detection notifications and see newly reported potholes on the map. | Real-time backend — Linh Nguyen | Frontend and map — Thien Le |
-| FR-03 | Low | Visitors shall be able to find insurance and transportation-agency resources for pothole claims. | Public frontend — Thien Le | — |
-| FR-12 | Medium | Visitors and users shall be able to search for a starting point and destination, select a driving route, start or stop map following, and receive nearby-pothole warnings when location is available. | Frontend and map — Thien Le | GPS/geospatial — Vinh Do; backend API — Linh Nguyen; Google Maps |
+| FR-01 | High | Visitors shall be able to create an account with a username, unique email, and password. Registered users shall be able to sign in with email and password or configured Google sign-in, sign out, edit their own username and email, and change a local password by entering the current password. | Authentication and accounts - Hoang Vu | Backend API - Linh Nguyen |
+| FR-02 | High | Anyone shall be able to see the latest 100 non-rejected pothole reports on a public map. Selecting a marker shall show the report's location, detection details, photos, and community feedback when available. | Frontend and map - Thien Le | Geospatial - Vinh Do; backend API - Linh Nguyen |
+| FR-04 | High | Signed-in users shall be able to capture a single camera image, associate it with a current device location and capture time, review it, and submit it for pothole detection. | Camera, GPS, and geospatial - Vinh Do | Frontend - Thien Le |
+| FR-05 | High | The system shall check submitted JPEG or PNG images for potholes. It shall return a result, say when no pothole meets the threshold, or return a clear error. A prediction meets the threshold when its confidence is at least 0.6. | AI detection - Quang Minh Nguyen | Camera/GPS - Vinh Do; backend API - Linh Nguyen |
+| FR-06 | High | For each detection that meets the threshold, the system shall create a pothole report or update the nearest report within 10 meters. It shall save the detection's location, confidence, capture time, and image. Non-rejected reports shall be available on the public map. | Backend, database, and APIs - Linh Nguyen | AI detection - Quang Minh Nguyen; geospatial - Vinh Do |
+| FR-09 | High | Signed-in users shall be able to say whether a non-rejected pothole is still there. They shall be able to change their answer without adding another vote. Anyone shall be able to see the totals for both answers. | Crowdsourcing - Linh Nguyen | Frontend - Thien Le |
+| FR-10 | High | Administrators shall be able to filter reports by pending, verified, or rejected status. They shall be able to inspect each report's photos, detections, and confirmation totals, then verify or reject it. | Administration - Hoang Vu | Backend/API - Linh Nguyen; frontend - Thien Le |
+| FR-11 | High | The system shall restrict account, confirmation, and administrative actions according to user identity and role. | Authentication and authorization - Hoang Vu | Backend API - Linh Nguyen |
+| FR-07 | Medium | The system shall return non-rejected pothole reports near a supplied location within a requested radius and merge a qualifying detection with the nearest report within 10 meters, if one exists. | Geospatial - Vinh Do | Backend/database - Linh Nguyen |
+| FR-08 | Medium | An open map shall receive a report-update event after a successful detection write or administrative review, refresh its report list, and offer manual refresh when live updates are unavailable. | Real-time backend - Linh Nguyen | Frontend and map - Thien Le |
+| FR-03 | Low | Visitors shall be able to find insurance and transportation-agency resources for pothole claims. | Public frontend - Thien Le | - |
+| FR-12 | Medium | Anyone shall be able to search for a starting point and destination, choose a driving route, and start or stop map following. When device location is available, the app shall warn about nearby potholes. | Frontend and map - Thien Le | GPS/geospatial - Vinh Do; backend API - Linh Nguyen; Google Maps |
 
-Detection creation currently uses a 10-meter matching radius. Detection thresholds and validation of this duplicate policy still need team agreement. The report-review policy is described in UC-4.
+A new detection is matched with the nearest report within 10 meters. UC-4 explains how administrators review reports.
 
 ## 3. Non-functional requirements
 
-These are proposed, testable acceptance criteria. Numeric targets are drafts pending team agreement.
-
-| ID | Property | Proposed criterion and verification |
+| ID | Property | Criterion and verification |
 | --- | --- | --- |
-| NFR-01 | Security | Serve production traffic over HTTPS; use HttpOnly, Secure session cookies; protect account changes, confirmation writes, and administrative actions with appropriate authentication and ownership/admin checks. Public map and aggregate confirmation reads do not require sign-in. Detection writes require a signed-in user; image attachment also checks owner or administrator access. Verify protected actions with unauthorized and cross-user requests. |
-| NFR-02 | Privacy | Request camera access for detection and location access for detection or a location-centered map; explain each purpose and avoid storing raw footage unless the user submits it. Verify permission, denial, and stored-payload behavior. |
-| NFR-03 | Data integrity | Reject coordinates outside latitude −90..90 and longitude −180..180, confidence outside 0..1, and additional confirmation rows for the same user/report. Repeated confirmation submissions shall update the existing response. Verify API validation and the unique user/report constraint. |
-| NFR-04 | Performance | Proposed target: 95% of map-area requests complete within 2 seconds for an agreed test data set and deployment environment. Measure at the API boundary. |
-| NFR-05 | Update latency | Proposed target: an accepted report appears on an open map within 10 seconds under a working network connection. Measure end-to-end. |
-| NFR-06 | Reliability | A detection-service failure must not create a confirmed pothole or crash the API; users receive a recoverable error. Verify fault injection. |
-| NFR-07 | Accessibility | Core account, map, and reporting tasks shall be usable by keyboard and expose text alternatives/status to assistive technology. Verify manual keyboard and screen-reader checks. |
-| NFR-08 | Compatibility | Support current desktop and mobile browsers that provide required camera/geolocation APIs; provide a clear fallback when a browser or device lacks them. Verify a documented browser/device matrix. |
+| NFR-01 | Security | Use HTTPS for production traffic and HttpOnly, Secure session cookies. Require sign-in for detections and confirmation changes. Require the account owner or an administrator for account changes and image attachments, and an administrator for review actions. Anyone may read the public map and confirmation totals. Check access with signed-out and cross-user requests. |
+| NFR-02 | Privacy | Explain why the app needs camera and location access before asking for it. Use location for detections or centering the map. Store only an image the user submits, never the camera stream. Check what happens when permission is granted or denied and what data is saved. |
+| NFR-03 | Data integrity | Reject latitude outside −90 to 90, longitude outside −180 to 180, and confidence outside 0 to 1. Keep only one confirmation per user and report; a new response from that user shall replace the old one. Check API validation and the unique database constraint. |
+| NFR-04 | Performance | At least 95% of public recent-report list requests shall complete within 2 seconds for a defined test data set and operating environment. Measure `GET /api/potholes?limit=100` at the API boundary. |
+| NFR-05 | Update latency | An accepted report shall appear on an open map within 10 seconds under a working network connection. Measure end-to-end. |
+| NFR-06 | Reliability | If the detection service fails, the API must stay running, must not create a confirmed pothole, and must show an error the user can recover from. Check by simulating a service failure. |
+| NFR-07 | Accessibility | People shall be able to use the main account, map, and reporting tasks with a keyboard. Important images and status messages shall be available to assistive technology. Check with a keyboard and screen reader. |
+| NFR-08 | Compatibility | Support the OS and browser versions in section 6 when they provide camera and location access. Explain what is unavailable when a device lacks either feature. Check the listed browser and device combinations. |
 | NFR-09 | Visual consistency | Preserve the agreed page layout, typography, colors, marker animations, popup/image presentation, and responsive behavior throughout the application. Compare rendered screens using the same viewport, theme, map configuration, location, and data. |
 
 ## 4. Use cases
 
-Each labeled use case in this diagram has a textual description below. These describe the intended behavior; implementation gaps are stated explicitly. UC-6 is split into account subcases so registration, login, logout, and profile editing each have their own flow.
+The diagram groups use cases into public access, accounts, and reporting. Some actors appear more than once to keep the lines easy to follow. Anyone can use public features, and administrators can use registered-user features. A person with an account is a visitor while signed out. Dashed `include` arrows show the steps used when submitting a detection. Each use case is described below.
 
-```mermaid
-flowchart LR
-  Visitor[Visitor] --> View([UC-2 View public pothole map])
-  Visitor --> Claims([UC-5 Find claim resources])
-  Visitor --> SignUp([UC-6a Sign up])
-  Visitor --> Login([UC-6b Log in])
-  User[Registered user] --> Login
-  User --> Logout([UC-6c Log out])
-  User --> Profile([UC-6d Manage own profile])
-  User --> View
-  User --> Detect([UC-1 Capture and submit detection])
-  Visitor --> Navigate([UC-10 Plan a route and use driving mode])
-  User --> Navigate
-  User --> Confirm([UC-3 Confirm existing report])
-  User --> Alerts([UC-7 Receive detection updates])
-  Visitor --> Alerts
-  Detect -. includes .-> Permission([UC-8 Grant camera and location access])
-  Detect -. includes .-> Analyze([UC-9 Analyze camera input])
-  Model[Detection service] --> Analyze
-  Admin[Administrator] --> Review([UC-4 Review and verify or reject report])
-  Admin -. registered-user capabilities .-> User
-```
+![Open Pothole Tracker use case diagram](use-case-diagram.svg)
 
 **UC-1 Capture and submit detection**
 
 - **Actors and requirements:** Registered user; browser camera/location services; detection service. FR-04, FR-05, FR-06, FR-07, FR-08; NFR-02, NFR-03, NFR-06.
-- **Trigger and preconditions:** The user selects Capture on the map. Camera and location APIs must be available in a secure browser context. Sign-in is required for detection writes in the current system. Signed-out map visitors receive a sign-in link; an expired session during submission produces a sign-in message.
+- **Trigger and preconditions:** A signed-in user selects Capture on the map. The browser must allow camera and location access in a secure context. A signed-out visitor sees a sign-in link. If the session expires before submission, the user sees a sign-in message.
 - **Main flow:** (1) Explain camera/location use and let the user select Start camera through UC-8. (2) Display the camera preview. (3) Capture a JPEG and obtain coordinates, accuracy, and capture time. (4) Show the preview for review. (5) The user selects Analyze. (6) Execute UC-9. (7) Match a qualifying detection within 10 meters or create a report, attach its image, and publish an update. (8) Show the outcome and refresh the map.
-- **Alternatives and errors:** Permission denial keeps the dialog usable and explains the problem. Closing the camera ignores a late GPS result and stops its stream. The user can discard a capture; a discarded or replaced submission cannot update the new preview. No qualifying detection displays a distinct outcome. Invalid media, service failure, or network failure displays an error and allows retry. Aborting a browser request does not undo any backend write already completed; retries are not guaranteed to be idempotent.
-- **Postconditions and status:** A successful qualifying submission stores a report/detection and photo; no qualifying prediction creates no report. Camera and submission UI are implemented and tested with browser substitutes; live Roboflow/PostGIS verification remains pending.
+- **Alternatives and errors:** If permission is denied, the dialog explains the problem and stays usable. Closing the camera stops the stream and ignores a late GPS result. The user can discard a photo; an old request cannot change a newer preview. If no pothole meets the threshold, the app says so. Invalid images, service errors, and network errors allow a retry. Cancelling a browser request does not undo a database write that already finished, so a retry may create another detection.
+- **Postconditions:** A successful qualifying submission stores a report, detection, and photo; no qualifying prediction creates no report.
 
 **UC-2 View public pothole map**
 
 - **Actors and requirements:** Visitor or registered user. FR-02, FR-06; NFR-07, NFR-08, NFR-09.
 - **Trigger and preconditions:** Open `/map`. No account is required. Google Maps configuration and public API access are needed for the complete map.
 - **Main flow:** (1) Obtain location or use the fallback center. (2) Request `GET /api/potholes?limit=100`. (3) Validate the response and normalize IDs. (4) Render the latest reports as markers. (5) Select a marker to view coordinates, date, confidence, count, verification state, and photos. (6) Read public aggregate feedback through `GET /api/potholes/:id/confirmations`; display nonzero totals when available. (7) Open and navigate photos, then close the viewer or details.
-- **Alternatives and errors:** Missing map configuration shows an unavailable message. Location denial uses the fallback. An empty response is announced separately from a failed or malformed response. Errors provide Retry and retain any previously loaded markers. Missing photos use an unavailable-image placeholder. Keyboard users can activate markers, cycle dialog controls, close with Escape, and return focus to the trigger.
-- **Postconditions and status:** Public information is displayed without a write. The current list is the latest 100 reports globally, not a viewport-bounds search. Populated, empty, invalid, failed, and recovery UI paths are tested with substituted Maps/API responses; a subsequent real Google Maps/PostGIS check also verified marker selection, stored photo display, and mobile details using synthetic records.
+- **Alternatives and errors:** If the map is not configured, the page explains that it is unavailable. If location access is denied, the map uses its fallback center. An empty map has a different message from a failed or invalid response. On an error, the user can retry and previously loaded markers stay visible. Missing photos show a placeholder. Keyboard users can open markers, move through dialog controls, close with Escape, and return to the control they used.
+- **Postconditions:** Public information is displayed without a write. The list contains the latest 100 reports globally, rather than a viewport-bounds search.
 
 **UC-3 Confirm existing report**
 
 - **Actors and requirements:** Registered user. FR-09, FR-11; NFR-01, NFR-03.
 - **Trigger and preconditions:** Open an existing report and select Still There or Not There. An active authenticated session is required to submit a confirmation; reading aggregate totals is public.
-- **Main flow:** (1) Choose the report status. (2) Disable the controls while saving. (3) Submit the report ID and `stillThere` value. (4) Upsert one response for the user/report pair. (5) Display returned still-there and not-there totals.
+- **Main flow:** (1) Choose Still There or Not There. (2) Disable the buttons while saving. (3) Send the report ID and `stillThere` value. (4) Save the response, replacing an earlier response from the same user if needed. (5) Show the new totals for both answers.
 - **Alternatives and errors:** Visitors receive a sign-in link. Expired sessions, missing reports, validation failures, and network failures do not display a success result and allow recovery. A repeat submission updates the existing response instead of adding a second vote.
-- **Postconditions and status:** One current response exists per user/report after success. The summary endpoint returns `still_there`, `not_there`, and `my_response` (null for a visitor or no prior vote). Existing visible reports without votes return zero counts; missing or rejected reports return 404. The popup retains the signed-in user's earlier answer. Opening or reopening details requests these totals; failed reads offer retry and do not appear as zero votes. A pending read is cancelled before a vote so it cannot overwrite the returned totals. Confirmation writes do not currently publish SSE updates. Integrated verification of the current interface remains pending.
+- **Postconditions:** Each user has at most one response per report. The summary returns `still_there`, `not_there`, and `my_response`; the last value is null for visitors or users who have not answered. Reports with no responses show zero totals. Missing or rejected reports return 404. When details are opened again, the popup reloads the totals and the user's answer. A failed read offers Retry instead of showing zero. The app cancels an earlier read before saving a response so old totals cannot replace new ones. Confirmation changes do not send SSE updates.
 
 **UC-4 Review and verify or reject report**
 
@@ -107,7 +80,7 @@ flowchart LR
 - **Trigger and preconditions:** An authenticated administrator opens the review dashboard. Required database migrations are applied.
 - **Main flow:** (1) Filter the queue by pending, verified, or rejected. (2) Inspect location, photos, detections, and community feedback. (3) Verify or reject the report. (4) Enforce administrator access and save status, reviewer, and review time. (5) Publish a pothole update and refresh the queue/map.
 - **Alternatives and errors:** Unauthenticated and non-admin callers are denied. Invalid decisions and missing reports return errors. Rejected reports are hidden from public list, detail, nearby, and along-route reads. A new nearby detection reopens a rejected report as pending and clears its prior review.
-- **Postconditions and status:** The latest decision is stored; a full decision history is not retained. Administrative review is implemented; verification of the integrated system remains pending.
+- **Postconditions:** The latest decision is stored; a full decision history is not retained.
 
 **UC-5 Find claim resources**
 
@@ -115,7 +88,7 @@ flowchart LR
 - **Trigger and preconditions:** Open `/`; no login is required.
 - **Main flow:** (1) View the agency/insurer resource cards. (2) Select a resource. (3) Open the provider's website or form in a new tab. (4) Consult that provider's instructions.
 - **Alternatives and errors:** An unavailable external website or provider login is handled by that website; the application's resource page remains available. The user may return and select another resource.
-- **Postconditions and status:** No claim is submitted or reimbursement guaranteed by this application. External resource content and eligibility are controlled by the respective providers.
+- **Postconditions:** No claim is submitted or reimbursement guaranteed by this application. External resource content and eligibility are controlled by the respective providers.
 
 **UC-6a Sign up**
 
@@ -123,15 +96,15 @@ flowchart LR
 - **Trigger and preconditions:** Open `/signup` without an existing session and provide registration details.
 - **Main flow:** (1) Enter username, email, and password. (2) Submit. (3) Validate fields and email uniqueness. (4) Hash the password and create the account. (5) Present the registration result and continue to account access.
 - **Alternatives and errors:** Invalid fields, an existing email, and a service failure show an error; the user corrects inputs or retries. Do not report account creation until the API confirms it.
-- **Postconditions and status:** A valid registration creates an account. Account UI/API exist; full registration and session behavior need live verification by the authentication owner.
+- **Postconditions:** A valid registration creates an account.
 
 **UC-6b Log in**
 
-- **Actors and requirements:** Visitor or registered user; Firebase for Google sign-in. FR-01, FR-11; NFR-01.
+- **Actors and requirements:** Signed-out visitor, including a returning account holder; Firebase for Google sign-in. FR-01, FR-11; NFR-01.
 - **Trigger and preconditions:** Open `/login`; an email/password account or configured Google sign-in is available.
 - **Main flow:** (1) Submit credentials or complete the Google popup. (2) Verify credentials/token and account status. (3) Issue the session cookie. (4) Load the user's identity and expose authenticated actions.
 - **Alternatives and errors:** Invalid credentials, inactive accounts, cancelled popups, missing provider configuration, or network errors leave the user signed out and show an appropriate failure.
-- **Postconditions and status:** A successful login establishes a session; failure does not grant access. Implementation exists; live account/provider verification remains pending. Authentication errors use the shared API error helper.
+- **Postconditions:** A successful login establishes a session; failure does not grant access.
 
 **UC-6c Log out**
 
@@ -139,15 +112,15 @@ flowchart LR
 - **Trigger and preconditions:** Select logout with an active session.
 - **Main flow:** (1) Request logout. (2) Clear the session cookie on the server response. (3) Clear frontend user state. (4) Return to public access.
 - **Alternatives and errors:** If the request fails, avoid claiming the server session has been cleared; allow recovery. An already-expired session must not trigger recursive logout requests.
-- **Postconditions and status:** After success, protected actions require authentication again. The implementation exists; cookie/session behavior requires live verification.
+- **Postconditions:** After success, protected actions require authentication again.
 
 **UC-6d Manage own profile**
 
 - **Actors and requirements:** Registered user. FR-01, FR-11; NFR-01, NFR-03.
 - **Trigger and preconditions:** Open `/profile` with an active session.
-- **Main flow:** (1) Load the user's profile. (2) Edit supported account fields or request a password change. (3) Validate ownership, values, and current password when applicable. (4) Save and show the result.
-- **Alternatives and errors:** Duplicate email, invalid fields, incorrect password, expired session, or failed requests show errors. Google-only accounts cannot change a local password through this endpoint. Avatar upload is not implemented despite the existing button.
-- **Postconditions and status:** Successful edits affect only authorized account data. Profile routes exist; live validation and ownership checks remain pending. Stored detection counts are displayed.
+- **Main flow:** (1) Load the user's profile. (2) Edit the username or email, or request a local password change. (3) Validate ownership, values, and the current password when changing a password. (4) Save and show the result.
+- **Alternatives and errors:** Duplicate email, invalid fields, incorrect current password, expired session, or failed requests show errors. Google-only accounts cannot change a local password.
+- **Postconditions:** Successful edits affect only the signed-in user's account data. Stored detection counts are displayed.
 
 **UC-7 Receive detection updates**
 
@@ -155,7 +128,7 @@ flowchart LR
 - **Trigger and preconditions:** The map subscribes to `/api/events`; the backend publishes `potholes.updated` after a detection write.
 - **Main flow:** (1) Receive and validate the event type. (2) Fetch the latest pothole list. (3) Replace displayed records after validation. (4) Announce that the map refreshed only after the fetch succeeds.
 - **Alternatives and errors:** Ignore malformed or unrelated events. When the stream fails, show an unavailable notice and manual Refresh map control; EventSource retries automatically. On reconnection, refetch because missed events are not replayed. A failed list refresh shows Retry and does not announce success.
-- **Postconditions and status:** The map reflects the successfully fetched snapshot. Reconnection, delayed refresh, and failure/recovery are browser-tested with substituted events/API responses. A subsequent real Maps/PostGIS check delivered new markers to two browser tabs. Measured latency, deployment buffering, and live inference remain unverified. Current SSE delivery is in-process and has no cross-server distribution or replay.
+- **Postconditions:** The map reflects the successfully fetched snapshot. SSE delivery is in-process and has no cross-server distribution or replay.
 
 **UC-8 Grant camera and location access**
 
@@ -163,15 +136,15 @@ flowchart LR
 - **Trigger and preconditions:** Open the capture dialog while signed in; the browser supports camera and location in its current security context.
 - **Main flow:** (1) Explain camera/location purposes, then request camera access after Start camera and display the preview after approval. (2) On capture, request a fresh position. (3) Associate the image with coordinates, accuracy, and capture time.
 - **Alternatives and errors:** Unsupported camera APIs, denied permissions, camera startup failure, location timeout, or unavailable location show a recoverable explanation. Closing the dialog stops camera tracks and ignores unfinished capture work. Map browsing can still use fallback location without capture permissions.
-- **Postconditions and status:** A capture is ready only after both image and location are available. Permission failures and late location responses are browser-tested with substitutes; actual mobile camera/GPS accuracy remains pending.
+- **Postconditions:** A capture is ready only after both image and location are available.
 
 **UC-9 Analyze camera input**
 
 - **Actors and requirements:** Detection service, called by the application's backend for UC-1. FR-05; NFR-03, NFR-06.
 - **Trigger and preconditions:** Receive a nonempty supported JPEG/PNG, bounded coordinates, timestamp, and optional accuracy; Roboflow configuration is available.
 - **Main flow:** (1) Validate input. (2) Preprocess the image and call Roboflow. (3) Validate predictions. (4) Select the highest-confidence pothole prediction meeting the current 0.6 threshold. (5) Return the outcome to UC-1 for persistence or a no-detection result.
-- **Alternatives and errors:** Missing configuration returns 503; inference failure returns 502; invalid inputs are rejected. A valid result without a qualifying prediction returns `detected: false` and does not create a report. Confidence and duplicate policies still require team evaluation.
-- **Postconditions and status:** Analysis provides an accepted candidate, no candidate, or a distinguishable error. Mocked backend tests cover qualifying/nonqualifying results and invalid coordinates. The model training pipeline (section 5) measures a model offline with the same preprocessing and 0.6 threshold. The accuracy of a trained model, lighting/road variation, and live credentials remain pending.
+- **Alternatives and errors:** Missing configuration returns 503; inference failure returns 502; invalid inputs are rejected. A valid result without a qualifying prediction returns `detected: false` and does not create a report.
+- **Postconditions:** Analysis provides an accepted candidate, no candidate, or a distinguishable error.
 
 **UC-10 Plan a route and use driving mode**
 
@@ -179,11 +152,11 @@ flowchart LR
 - **Trigger and preconditions:** Select Directions on the map. Address search and routing require enabled Google services and a working connection. Live map following and nearby warnings require an actual device location; the fallback map center is not treated as a device position.
 - **Main flow:** (1) Open the From/To drawer. (2) Select a starting address or current location and a destination. (3) Request driving-route alternatives and display route summaries, distances, and durations. (4) Select a route. (5) Start Driving once a route is available. (6) Follow location updates at zoom 17 with a tilted map. (7) Query the nearby-pothole API within 200 meters, using travel or compass heading when available to filter warnings ahead. (8) Display a warning for the closest qualifying report. (9) Stop driving to end warning polling and restore the map's normal tilt.
 - **Alternatives and errors:** Failed address or route requests show an explanation; directions can be retried. Editing an address clears the previous routes and stops driving. A failed nearby lookup shows an unavailable notice and retries automatically. Missing location pauses following/warnings and explains the limitation. A user can dismiss a warning. No detection-provider request is needed for this workflow.
-- **Postconditions and status:** Route selection is held in browser state and does not create a pothole record. Nearby queries use a radius of 200 meters and a limit of 100; the next query is scheduled three seconds after completion of the previous one. A warning is visible for up to six seconds, with a nine-second interval between repeated warnings for the same report. These are implementation settings, not measured safety or latency guarantees. Implementation is present; functional, visual, and physical-device verification remains pending.
+- **Postconditions:** Route selection is held in browser state and does not create a pothole record. Nearby queries use a radius of 200 meters and a limit of 100; the next query is scheduled three seconds after completion of the previous one. A warning is visible for up to six seconds, with a nine-second interval between repeated warnings for the same report.
 
 ## 5. Design and interaction diagrams
 
-The repository uses TypeScript modules and object-style models rather than a complete class hierarchy. This conceptual domain diagram shows data and intended operations. `deactivate`, `create`, and `summarize` correspond to existing model methods, and `review` corresponds to `PotholeReviewModel.recordDecision`; `updateProfile` and `findInArea` are conceptual names for the existing profile update and map queries.
+The backend uses TypeScript models and services. The class diagram shows the main records and how they relate. The methods name the actions the system performs. `deactivate`, `create`, and `summarize` are model methods, and `review` maps to `PotholeReviewModel.recordDecision`. `updateProfile`, `findNearby`, and `record` stand for the profile update, nearby search, and detection save operations.
 
 ```mermaid
 classDiagram
@@ -203,27 +176,40 @@ classDiagram
     +int detectionCount
     +bool verified
     +ReviewStatus reviewStatus
-    +int reviewedBy
-    +Date reviewedAt
+    +int? reviewedBy
+    +Date? reviewedAt
     +string[] imageUrls
     +create()
-    +findInArea()
+    +findNearby()
     +review()
+  }
+  class Detection {
+    +int id
+    +Point location
+    +float confidence
+    +string modelVersion
+    +float? gpsAccuracy
+    +string? imagePath
+    +Date capturedAt
+    +record()
   }
   class Confirmation {
     +int userId
     +int potholeId
     +bool stillThere
     +Date createdAt
-    +create()
+    +findViewerSummary()
     +summarize()
   }
-  User "1" --> "0..*" Pothole : reports
+  User "0..1" --> "0..*" Pothole : reports
+  User "0..1" --> "0..*" Pothole : reviews
+  User "0..1" --> "0..*" Detection : submits
+  Pothole "1" --> "0..*" Detection : has
   User "1" --> "0..*" Confirmation : submits
   Pothole "1" --> "0..*" Confirmation : receives
 ```
 
-The domain diagram above shows the core data classes. This component overview shows how the rest of the system fits together; these components are not additional domain classes.
+The next diagram shows how the frontend, backend, database, and outside services work together.
 
 ```mermaid
 flowchart LR
@@ -235,13 +221,13 @@ flowchart LR
   API --> Detection[Pothole detection integration]
   API --> Reports[Pothole reports and confirmations]
   Detection --> Model[Roboflow detection service]
-  Training[Model training pipeline] -->|uploads trained weights| Model
+  Training[Model training pipeline] -->|weights uploaded separately| Model
   Auth --> Firebase[Firebase Authentication]
   Reports --> DB[(PostgreSQL and PostGIS)]
   Detection --> DB
 ```
 
-### Sequence diagram — detect and report
+### Sequence diagram - detect and report
 
 ```mermaid
 sequenceDiagram
@@ -261,11 +247,11 @@ sequenceDiagram
   Browser-->>User: Show result and map update
 ```
 
-**Camera/GPS interaction (FR-04):** The map's capture control opens a modal that explains the camera and location purposes before the user starts the camera. The browser requests video access only after **Start camera** is selected. On **Capture**, it creates one JPEG frame (scaled to at most 1600 pixels on its longest side and checked against the API's 5 MB limit), requests a fresh high-accuracy location reading, validates the returned coordinates and accuracy, and keeps the image, location, capture time, and reported GPS accuracy in the browser preview. The user can discard the preview or select **Analyze** to send the image and location to `POST /api/detections/report`. Closing the modal stops its video tracks; permission denial, unavailable camera/location, and location timeout have visible error states. The map's separate location-centering request can occur when the map opens, before the capture modal is used.
+**Camera and GPS (FR-04):** The capture dialog explains why the app needs the camera and location. The browser asks for camera access only after the user selects **Start camera**. On **Capture**, the app saves one JPEG frame, limits its longest side to 1600 pixels, checks the 5 MB API limit, and asks for a fresh, high-accuracy location. The preview shows the image, coordinates, capture time, and GPS accuracy. The user can discard it or select **Analyze** to send it to `POST /api/detections/report`. Closing the dialog stops the camera. The dialog explains denied permissions, missing camera or location access, and location timeouts. The map can ask for location separately when it opens.
 
-The frame and GPS reading are collected in sequence, so movement or poor GPS accuracy can make the stored location differ from where the image was taken. A maximum acceptable GPS error and a policy for whether such captures should be submitted have not been agreed. The camera and location workflow requires browser support and a secure context on deployed devices; device-specific behavior remains to be verified.
+The app captures the image before reading GPS. If the user moves or GPS is inaccurate, the saved location may differ from the photo's location. The browser must support camera and location access in a secure context. The app saves the reported GPS accuracy with the detection.
 
-### Sequence diagram — view map
+### Sequence diagram - view map
 
 ```mermaid
 sequenceDiagram
@@ -281,7 +267,7 @@ sequenceDiagram
   Browser-->>Visitor: Render markers and detail view
 ```
 
-**Sequence diagram — live map updates and recovery**
+**Sequence diagram - live map updates and recovery**
 
 ```mermaid
 sequenceDiagram
@@ -307,7 +293,7 @@ sequenceDiagram
   end
 ```
 
-**Sequence diagram — route and nearby warnings**
+**Sequence diagram - route and nearby warnings**
 
 ```mermaid
 sequenceDiagram
@@ -330,7 +316,7 @@ sequenceDiagram
   Browser->>Browser: Cancel polling, dismiss warning, restore map tilt
 ```
 
-### Sequence diagram — confirm report
+### Sequence diagram - confirm report
 
 ```mermaid
 sequenceDiagram
@@ -392,27 +378,24 @@ sequenceDiagram
 
 ### Model training pipeline
 
-The detection model is built offline by Python scripts in `training/`, run in the order below. The application does not run these scripts; the backend calls the hosted Roboflow model after trained weights are uploaded.
+The Python scripts in `training/` prepare data and train the model offline. The app itself does not run them. For image checks, the backend calls a hosted Roboflow model. Trained weights must be uploaded separately, and the backend must point to that model version.
 
 | Component | Responsibility |
 | --- | --- |
 | `download_dataset.py` | Download a Roboflow Universe dataset in YOLO format into `training/datasets/`. |
 | `prepare_dataset.py` | Merge the downloaded datasets into `datasets/combined`, remove duplicate images (keeping the test, then validation, then training copy), and convert polygon labels to boxes. |
 | `train.py` | Fine-tune a pretrained YOLO11n model and save the best weights. |
-| `evaluate.py` | Measure a local or hosted model with the backend's image preprocessing and 0.6 reporting threshold, at box and picture level. |
-| `predict.py` | Run a model on selected pictures and save copies with the predicted boxes. |
-| `deploy_roboflow.py` | Upload trained weights to the Roboflow project version that the backend calls. |
-| `utils.py` and `training/.env` | Share settings, label parsing, and backend-style preprocessing; hold the settings for every script. |
+| `utils.py` and `training/.env` | Share configuration and label parsing; hold local settings for the scripts. |
 
 ## 6. Operating environment
 
-- **Hardware platform:** The backend is intended to run on a general-purpose server or development machine; no minimum CPU, memory, or storage requirements have been established. Users will access the system from desktop or mobile devices. Detection requires a camera and location capability.
-- **Operating systems:** The deployment operating system and supported client operating-system versions have not yet been selected. The database setup uses Docker Compose, so its host must support Docker.
+- **Hardware platform:** The backend runs on a general-purpose computer or server. Users need a desktop or mobile device, and photo detection needs a camera and location access. The project does not set minimum CPU, memory, or storage sizes.
+- **Operating systems:** The client baseline is Windows 11, macOS 15 or later, Android 14 or later, and iOS 17 or later, using Chrome, Edge, or Firefox 120 or later, or Safari 17 or later where available. The backend and database run on Windows 11 with Docker Desktop or Ubuntu 24.04 LTS with Docker Engine and Compose.
 - **Backend software:** The API uses Node.js 24 or later with Express 5 and TypeScript. It reads `PORT`, `DATABASE_URL`, and `JWT_SECRET` from environment variables.
 - **Database software:** Docker Compose runs PostgreSQL 17 with PostGIS 3.5. On a fresh database, it loads the schema from `backend/db/schema.sql`.
-- **Client software:** The intended client is a modern desktop or mobile web browser. Specific supported browsers and versions still need to be decided. The React 19/TypeScript frontend includes Vite 7 and Tailwind CSS 4. Google Maps requires `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_ID`. With `VITE_API_URL` blank, the development proxy forwards `/api` to `http://localhost:8000`; deployment requires equivalent routing or a configured API origin.
-- **Model training software:** The scripts in `training/` use Python 3.12 with Ultralytics YOLO, PyTorch, and the Roboflow package, listed in `training/requirements.txt`. They read their settings, including `ROBOFLOW_API_KEY`, from `training/.env`. A CUDA GPU is recommended for full training; CPU training works but is slow.
-- **Other components:** Google login depends on Firebase Authentication and Firebase Admin, including valid project/service-account configuration. The backend also requires access to the PostgreSQL database. These components must be available and correctly configured for the corresponding features to work.
+- **Client software:** The app runs in a desktop or mobile browser from the list above. Photo detection needs camera and location APIs in a secure context. The frontend uses React 19, TypeScript, Vite 7, and Tailwind CSS 4. Google Maps needs `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_ID`. In development, a blank `VITE_API_URL` sends `/api` requests to `http://localhost:8000` through the Vite proxy. Other environments need the same routing or an API URL.
+- **Model training software:** The scripts in `training/` use Python 3.12 with Ultralytics YOLO and PyTorch; dataset downloads also use the Roboflow package. Dependencies are listed in `training/requirements.txt`. The scripts read local settings from `training/.env`. A CUDA GPU is recommended for full training; CPU training works but is slow.
+- **Other components:** Google login needs Firebase Authentication, Firebase Admin, and valid project credentials. The backend needs a connection to PostgreSQL.
 
 ## 7. Assumptions and dependencies
 
@@ -422,11 +405,10 @@ The detection model is built offline by Python scripts in `training/`, run in th
 - The database architecture uses PostgreSQL/PostGIS. The database must load the SQL schema before the application can use it; the mounted initialization script will not automatically migrate an existing database volume. Apply the team's reversible scripts in `backend/db/migrations/` in numeric order to existing databases.
 - The initial duplicate-detection radius is 10 meters. This assumes detections within that distance may refer to the same pothole; GPS accuracy and road layout may affect whether this threshold is appropriate.
 
-- Detection writes require sign-in in current main. Confirmation reads remain public and optionally identify the viewer; confirmation writes require a session. Owner/admin checks protect image attachment.
-- The confirmation-summary read contract is implemented, including the viewer response. Final integrated UI verification is deferred; confirmation writes do not broadcast updated totals to other open detail views.
+- Detection writes require sign-in. Confirmation reads remain public and optionally identify the viewer; confirmation writes require a session. Owner/admin checks protect image attachment.
+- Confirmation summaries include the viewer's own response when signed in. Confirmation writes do not broadcast updated totals to other open detail views.
 - Address search, geocoding, and directions depend on Google service availability and project configuration. Route guidance and warnings depend on GPS accuracy and available reports; the application cannot guarantee that every road hazard is recorded or warned about.
-- Live inference testing depends on valid Roboflow configuration and evaluation of the model thresholds. Credentials must remain outside version control.
+- Inference depends on valid Roboflow configuration. Credentials must remain outside version control.
 - The detection model is trained on two public Roboflow Universe pothole datasets, `pothole-jujbl` (CC BY 4.0) and `new-pothole-detection` (Public Domain), merged into one `Pothole` class. Accuracy on the application's own phone captures may differ from accuracy on these datasets.
 - The backend uses the hosted Roboflow model, so a trained model takes effect only after its weights are uploaded and `ROBOFLOW_PROJECT_ID` and `ROBOFLOW_MODEL_VERSION` point to that version.
-- Model evaluation copies the backend's image preprocessing (640×480, JPEG quality 75) and 0.6 reporting threshold. If the backend changes these values, the training scripts must be updated to match.
-- NFR numeric targets, supported device versions, and exact visual comparisons remain to be confirmed; browser test viewports are not evidence of real-device performance or pixel parity.
+- The backend resizes submitted images to fit within 640×480 without enlargement, encodes them as JPEG at quality 75, and applies a 0.6 reporting threshold. Model upload is a separate dependency of the hosted detection service.
