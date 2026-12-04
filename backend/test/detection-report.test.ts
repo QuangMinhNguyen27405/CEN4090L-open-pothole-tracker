@@ -9,6 +9,7 @@ import { signAccessToken } from "../src/middleware/auth.middleware.ts";
 import { errorHandler } from "../src/middleware/error.middleware.ts";
 import { UserModel, type User } from "../src/models/user.model.ts";
 import { router } from "../src/routes/index.ts";
+import { uploadFiles } from "../src/storage.ts";
 
 process.env.JWT_SECRET = "test-secret";
 mock.method(UserModel, "findById", async () => ({ id: 1, role: "user", isActive: true }) as User);
@@ -48,9 +49,12 @@ const postImage = (url: string, image: Buffer) =>
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
         response.on("end", () => {
+          let body: ReportResponse = {};
+          try { body = JSON.parse(Buffer.concat(chunks).toString()) as ReportResponse; }
+          catch { /* Express sends HTML for an unexpected server error. */ }
           resolve({
             status: response.statusCode ?? 0,
-            body: JSON.parse(Buffer.concat(chunks).toString()) as ReportResponse,
+            body,
           });
         });
       },
@@ -139,6 +143,33 @@ test("persists and attaches an image for a qualifying pothole prediction", async
   assert.equal(body.pothole.confidence, 0.8);
   assert.equal(body.image_url, `/api/uploads/detection-${detectionId}.jpg`);
   assert.equal(queryCount, 2);
+});
+
+test("does not save an image URL when writing the image fails", async (t) => {
+  configureRoboflow(t, [
+    { class: "Potholes", confidence: 0.8, x: 4, y: 4, width: 2, height: 2 },
+  ]);
+  const detectionId = Date.now();
+  const queries: string[] = [];
+  const query = mock.method(pool, "query", async (sql: string) => {
+    queries.push(sql);
+    return {
+      rows: [{ detection_id: detectionId, _id: 42, confidence: 0.8 }],
+      rowCount: 1,
+    };
+  });
+  t.after(() => query.mock.restore());
+  const write = mock.method(uploadFiles, "save", async () => {
+    throw new Error("Simulated disk write failure");
+  });
+  t.after(() => write.mock.restore());
+
+  const { status } = await postImage(`${endpoint}?${queryString()}`, await createImage());
+  assert.equal(status, 500);
+  assert.equal(write.mock.callCount(), 1);
+  assert.equal(queries.length, 1);
+  assert.ok(queries[0]!.includes("INSERT INTO detections"));
+  assert.ok(!queries.some((sql) => sql.includes("UPDATE detections SET image_path")));
 });
 
 test("does not persist when there is no qualifying pothole prediction", async (t) => {

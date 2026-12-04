@@ -1,6 +1,4 @@
 import type { Request, Response } from "express";
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
 import { z } from "zod";
 import { pool } from "../db.ts";
 import {
@@ -15,7 +13,7 @@ import {
 import { persistDetection } from "../services/detection-report.service.ts";
 import { publishPotholeUpdate } from "../services/pothole-events.service.ts";
 import { createRoboflowImageAnalyzer } from "../services/roboflow-image-analyzer.ts";
-import { UPLOAD_DIR } from "../storage.ts";
+import { uploadFiles } from "../storage.ts";
 
 export const createDetectionBody = z.object({
   lat: latitude,
@@ -61,6 +59,7 @@ async function saveDetectionImage(
 ) {
   const file = `detection-${id}.${ext}`;
   const imageUrl = `/api/uploads/${file}`;
+  await uploadFiles.save(file, image);
   const { rowCount } = await pool.query(
     `WITH detection AS (
        UPDATE detections SET image_path = $2 WHERE id = $1
@@ -72,7 +71,6 @@ async function saveDetectionImage(
     [id, file, imageUrl],
   );
   if (!rowCount) return null;
-  await writeFile(path.join(UPLOAD_DIR, file), image);
   return imageUrl;
 }
 
