@@ -44,6 +44,7 @@ export const reportDetectionQuery = z.object({
 type ReportDetectionQuery = z.infer<typeof reportDetectionQuery>;
 
 const POTHOLE_CONFIDENCE_THRESHOLD = 0.6;
+const POTHOLE_CLASS_NAMES = new Set(["pothole", "potholes"]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -183,7 +184,7 @@ export const DetectionController = {
     const prediction = result.predictions
       .filter(
         (item) =>
-          item.class.trim().toLowerCase() === "pothole" &&
+          POTHOLE_CLASS_NAMES.has(item.class.trim().toLowerCase()) &&
           item.confidence >= POTHOLE_CONFIDENCE_THRESHOLD,
       )
       .sort((a, b) => b.confidence - a.confidence)[0];

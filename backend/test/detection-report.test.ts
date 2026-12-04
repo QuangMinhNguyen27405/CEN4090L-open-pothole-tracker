@@ -103,7 +103,7 @@ function configureRoboflow(t: { after: (fn: () => void) => void }, predictions: 
 
 test("persists and attaches an image for a qualifying pothole prediction", async (t) => {
   configureRoboflow(t, [
-    { class: "pothole", confidence: 0.8, x: 4, y: 4, width: 2, height: 2 },
+    { class: "Potholes", confidence: 0.8, x: 4, y: 4, width: 2, height: 2 },
     { class: "pothole", confidence: 0.65, x: 3, y: 3, width: 1, height: 1 },
   ]);
   const detectionId = Date.now();
