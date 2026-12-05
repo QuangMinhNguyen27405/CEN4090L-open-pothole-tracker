@@ -7,6 +7,7 @@ import { userRouter } from "./user.routes.ts";
 import { nearbyPotholesRouter } from "./nearby-potholes.routes.ts";
 import { eventsRouter } from "./events.routes.ts";
 import { adminRouter } from "./admin.routes.ts";
+import { notificationRouter } from "./notification.routes.ts";
 
 export const router = Router();
 
@@ -18,3 +19,4 @@ router.use("/auth", authRouter);
 router.use("/users", userRouter);
 router.use("/events", eventsRouter);
 router.use("/admin", adminRouter);
+router.use("/notifications", notificationRouter);

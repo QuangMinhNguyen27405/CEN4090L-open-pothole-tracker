@@ -19,14 +19,24 @@ export const accessTokenCookieOptions: CookieOptions = {
   path: "/",
 };
 
+const MIN_PRODUCTION_SECRET_LENGTH = 32;
+
+export function assertJwtSecret(secret: string | undefined, nodeEnv: string | undefined) {
+  if (!secret) throw new Error("JWT_SECRET is not set");
+  if (nodeEnv === "production" && secret.length < MIN_PRODUCTION_SECRET_LENGTH) {
+    throw new Error(`JWT_SECRET must be at least ${MIN_PRODUCTION_SECRET_LENGTH} characters in production`);
+  }
+}
+
 const jwtSecret = (): string => {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET is not set");
   return secret;
 };
 
-export const signAccessToken = (userId: number): string =>
-  jwt.sign({ id: userId }, jwtSecret(), { expiresIn: "2w" });
+// The version lets a password change or account deletion revoke every token issued before it.
+export const signAccessToken = (userId: number, tokenVersion = 0): string =>
+  jwt.sign({ id: userId, v: tokenVersion }, jwtSecret(), { expiresIn: "2w" });
 
 const getAccessToken = (req: Request): string | undefined => {
   const authHeader = req.headers.authorization;
@@ -51,9 +61,10 @@ export const getUserFromRequest = async (req: Request) => {
   const token = getAccessToken(req);
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, jwtSecret()) as { id: number };
+    const decoded = jwt.verify(token, jwtSecret()) as { id: number; v?: number };
     const user = await UserModel.findById(decoded.id);
-    return user?.isActive ? user : null;
+    if (!user?.isActive || (decoded.v ?? 0) !== (user.tokenVersion ?? 0)) return null;
+    return user;
   } catch (err) {
     if (err instanceof jwt.JsonWebTokenError) return null;
     throw err;

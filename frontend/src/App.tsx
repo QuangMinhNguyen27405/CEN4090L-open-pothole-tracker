@@ -1,5 +1,5 @@
 import "@/App.css";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Outlet, Route, BrowserRouter as Routers, Routes } from "react-router-dom";
 import { ThemeProvider } from "@/context/theme";
 import { AuthProvider } from "@/context/auth";
@@ -10,12 +10,23 @@ const HomePage = lazy(() => import("@/components/pages/home/homePage"));
 const LoginPage = lazy(() => import("@/components/pages/auth/loginPage"));
 const SignupPage = lazy(() => import("@/components/pages/auth/signupPage"));
 const ProfilePage = lazy(() => import("@/components/pages/profile/profilePage"));
-const MapPage = lazy(() => import("@/components/pages/map/mapPage"));
+const loadMapPage = () => import("@/components/pages/map/mapPage");
+const MapPage = lazy(loadMapPage);
 const AdminPage = lazy(() => import("@/components/pages/admin/adminPage"));
+const PrivacyPage = lazy(() => import("@/components/pages/legal/privacyPage"));
+const TermsPage = lazy(() => import("@/components/pages/legal/termsPage"));
 
 const queryClient = new QueryClient();
 
+// The map is the main screen, so fetch its code in the background once the first page is up; opening it later then skips the loading fallback.
+const MAP_PRELOAD_DELAY_MS = 1500;
+
 export const App = () => {
+  useEffect(() => {
+    const timer = setTimeout(() => void loadMapPage(), MAP_PRELOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <ThemeProvider defaultTheme="dark" storageKey="ui-theme">
       <QueryClientProvider client={queryClient}>
@@ -30,6 +41,8 @@ export const App = () => {
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/map" element={<MapPage />} />
                   <Route path="/admin" element={<AdminPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
                 </Route>
               </Route>
             </Routes>

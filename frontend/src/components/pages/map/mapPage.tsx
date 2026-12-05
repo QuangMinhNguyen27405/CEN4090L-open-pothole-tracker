@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { isAxiosError } from "axios";
 import { useAuth } from "@/context/auth";
-import { Map as GoogleMap } from "@vis.gl/react-google-maps";
+import { Map as GoogleMap, useMap, useMapsLibrary, type MapMouseEvent } from "@vis.gl/react-google-maps";
 import { useTheme } from "@/context/theme";
 import { potholeService, type Pothole } from "@/services/potholeService";
 import PotholeMarker from "./potholeMarker";
@@ -10,16 +9,23 @@ import CompassMarker from "./compassMarker";
 import { useCompass } from "./authHook";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import CameraCapture, { type CapturedFrame } from "./cameraCapture";
-import { Camera, Compass } from "lucide-react";
+import CameraMode from "./cameraMode";
+import NoticeToast from "@/components/ui/noticeToast";
+import CameraSafetyDialog, { CAMERA_SAFETY_KEY } from "./cameraSafetyDialog";
+import { Camera, CameraOff, Compass } from "lucide-react";
 import MapNavigation from "./mapNavigation";
+import { DroppedPinCard, DroppedPinMarker, type DroppedPin } from "./droppedPin";
+import type { Place } from "./direction";
+import { logger } from "@/utils/logger";
+import { calculateDistance } from "@/utils/geoUtils";
+import { lastLocation, lastPotholes, rememberLocation, rememberPotholes } from "@/utils/mapSession";
 
 const SignInToReport = () => (
   <Tooltip>
     <TooltipTrigger asChild>
       <Button asChild size="lg" className="w-14 h-14 rounded-full shadow-lg">
         <Link to="/login" aria-label="Sign in to report a pothole">
-          <Camera className="h-6 w-6" />
+          <Camera className="size-7" />
         </Link>
       </Button>
     </TooltipTrigger>
@@ -29,6 +35,20 @@ const SignInToReport = () => (
 
 // Keep the original map's fallback location and presentation.
 const DEFAULT_CENTER = { lat: 37.7749, lng: -122.4194 };
+const RECENTER_THRESHOLD_METERS = 100;
+
+// The map opens at a remembered or coarse position so it can render at once; move it to the first accurate fix if that is far off.
+function RecenterOnFirstFix({ location, hasLocation }: { location: { lat: number; lng: number } | null; hasLocation: boolean }) {
+  const map = useMap();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !map || !hasLocation || !location) return;
+    done.current = true;
+    const center = map.getCenter();
+    if (!center || calculateDistance(center.lat(), center.lng(), location.lat, location.lng) > RECENTER_THRESHOLD_METERS) map.panTo(location);
+  }, [map, hasLocation, location]);
+  return null;
+}
 
 export default function MapPage() {
   const { theme } = useTheme();
@@ -36,47 +56,49 @@ export default function MapPage() {
   const { heading, hasHeading, needsPermission, loading: compassLoading, permissionError: compassError, requestPermission } = useCompass();
   const [hasLocation, setHasLocation] = useState(false);
   const [travelHeading, setTravelHeading] = useState<number | null>(null);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [potholes, setPotholes] = useState<Pothole[]>([]);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(lastLocation);
+  const [locationAccuracy, setLocationAccuracy] = useState(0);
+  const [potholes, setPotholes] = useState<Pothole[]>(() => lastPotholes<Pothole>() ?? []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
   const [showUpdateNotice, setShowUpdateNotice] = useState(false);
   const [updatesDisconnected, setUpdatesDisconnected] = useState(false);
   const pendingUpdate = useRef(false);
-  const submission = useRef<AbortController | null>(null);
-  const [capturedFrame, setCapturedFrame] = useState<CapturedFrame | null>(null);
-  const [capturedImageUrl, setCapturedImageUrl] = useState("");
-  const [reportStatus, setReportStatus] = useState<"idle" | "loading" | "detected" | "not-detected" | "error" | "signed-out">("idle");
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-
-  const resetCapture = (frame: CapturedFrame | null) => {
-    submission.current?.abort();
-    submission.current = null;
-    setCapturedFrame(frame);
-    setReportStatus("idle");
+  const [cameraOn, setCameraOn] = useState(false);
+  const [showCameraSafety, setShowCameraSafety] = useState(false);
+  const toggleCamera = () => {
+    if (cameraOn) setCameraOn(false);
+    else if (localStorage.getItem(CAMERA_SAFETY_KEY)) setCameraOn(true);
+    else setShowCameraSafety(true);
   };
-
-  useEffect(() => () => submission.current?.abort(), []);
-
-  useEffect(() => {
-    if (!capturedFrame) {
-      setCapturedImageUrl("");
-      return;
-    }
-    const imageUrl = URL.createObjectURL(capturedFrame.image);
-    setCapturedImageUrl(imageUrl);
-    return () => URL.revokeObjectURL(imageUrl);
-  }, [capturedFrame]);
+  const acceptCameraSafety = () => {
+    localStorage.setItem(CAMERA_SAFETY_KEY, "1");
+    setShowCameraSafety(false);
+    setCameraOn(true);
+  };
+  const [pin, setPin] = useState<DroppedPin | null>(null);
+  const [routeTo, setRouteTo] = useState<Place | null>(null);
+  const places = useMapsLibrary("places");
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
   useEffect(() => {
     if (!navigator.geolocation) {
       setUserLocation(DEFAULT_CENTER);
       return;
     }
+    // A recent cached fix usually arrives right away, while a fresh high-accuracy fix can take seconds.
+    navigator.geolocation.getCurrentPosition(
+      (position) => setUserLocation((previous) => previous ?? { lat: position.coords.latitude, lng: position.coords.longitude }),
+      () => {},
+      { enableHighAccuracy: false, maximumAge: 5 * 60 * 1000, timeout: 5000 },
+    );
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
-        setUserLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
+        const fix = { lat: position.coords.latitude, lng: position.coords.longitude };
+        rememberLocation(fix);
+        setUserLocation(fix);
+        setLocationAccuracy(position.coords.accuracy);
         setHasLocation(true);
         const direction = position.coords.heading;
         setTravelHeading(typeof direction === "number" && Number.isFinite(direction) ? direction : null);
@@ -96,7 +118,9 @@ export default function MapPage() {
     potholeService.getPotholes(controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
-          setPotholes(Array.from(new Map(items.map((item) => [item._id, item])).values()));
+          const unique = Array.from(new Map(items.map((item) => [item._id, item])).values());
+          rememberPotholes(unique);
+          setPotholes(unique);
           if (announceUpdate) {
             pendingUpdate.current = false;
             setShowUpdateNotice(true);
@@ -116,8 +140,9 @@ export default function MapPage() {
       return;
     }
     let connectedBefore = false;
+    // In production the stream bypasses the Vercel proxy, which would cut it every two minutes.
     const events = new EventSource(
-      `${import.meta.env.VITE_API_URL || ""}/api/events`,
+      import.meta.env.VITE_EVENTS_URL || `${import.meta.env.VITE_API_URL || ""}/api/events`,
     );
     events.onopen = () => {
       setUpdatesDisconnected(false);
@@ -147,27 +172,26 @@ export default function MapPage() {
     return () => window.clearTimeout(timeout);
   }, [showUpdateNotice]);
 
-  const submitCapture = async () => {
-    if (!capturedFrame || submission.current) return;
-    if (!user) { setReportStatus("signed-out"); return; }
-    const controller = new AbortController();
-    submission.current = controller;
-    setReportStatus("loading");
-    try {
-      const result = await potholeService.reportDetection(capturedFrame, controller.signal);
-      if (submission.current !== controller || controller.signal.aborted) return;
-      setReportStatus(result.detected ? "detected" : "not-detected");
-      if (result.detected) setReload((value) => value + 1);
-    } catch (error) {
-      if (submission.current === controller && !controller.signal.aborted) setReportStatus(isAxiosError(error) && error.response?.status === 401 ? "signed-out" : "error");
-    } finally {
-      if (submission.current === controller) submission.current = null;
-    }
+  const selectPoint = (event: MapMouseEvent) => {
+    const point = event.detail.latLng;
+    if (!point) return;
+    const coordinates = `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+    setPin({ ...point, label: "Dropped pin", address: coordinates });
+    const placeId = event.detail.placeId;
+    if (!placeId || !places) return;
+    // Our card replaces Google's default place popup.
+    event.stop();
+    const place = new places.Place({ id: placeId });
+    place.fetchFields({ fields: ["displayName", "formattedAddress"] })
+      .then(() => setPin((current) => current?.lat === point.lat && current.lng === point.lng
+        ? { ...current, label: place.displayName || current.label, address: place.formattedAddress || current.address }
+        : current))
+      .catch((error: unknown) => logger.error("Place details failed:", error));
   };
 
   if (!apiKey) {
     return (
-      <main className="h-screen flex items-center justify-center">
+      <main className="flex flex-1 items-center justify-center">
         <p className="text-lg text-muted-foreground">The map is currently unavailable. Please try again later.</p>
       </main>
     );
@@ -175,7 +199,7 @@ export default function MapPage() {
 
   if (!userLocation) {
     return (
-      <div className="h-screen flex items-center justify-center">
+      <div className="flex flex-1 items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-lg text-muted-foreground">Getting your location...</p>
@@ -187,7 +211,7 @@ export default function MapPage() {
 
   return (
     <TooltipProvider>
-      <main className="h-screen">
+      <main className="relative min-h-0 flex-1">
         <GoogleMap
           mapId={import.meta.env.VITE_GOOGLE_MAPS_ID || undefined}
           defaultCenter={userLocation}
@@ -195,8 +219,11 @@ export default function MapPage() {
           gestureHandling={"greedy"}
           disableDefaultUI={true}
           colorScheme={theme === "dark" ? "DARK" : "LIGHT"}
+          onClick={selectPoint}
         >
-          <CompassMarker position={userLocation} heading={heading} />
+          <RecenterOnFirstFix location={userLocation} hasLocation={hasLocation} />
+          {hasLocation && <CompassMarker position={userLocation} heading={travelHeading ?? (hasHeading ? heading : null)} accuracy={locationAccuracy} />}
+          {pin && <DroppedPinMarker pin={pin} />}
           {potholes.map((pothole) => (
             <PotholeMarker key={pothole._id} pothole={pothole} />
           ))}
@@ -209,56 +236,28 @@ export default function MapPage() {
             Pothole information updated. Map refreshed.
           </div>
         )}
-        <MapNavigation location={hasLocation ? userLocation : null} heading={travelHeading ?? (hasHeading ? heading : null)} compassControl={needsPermission && (
+        {pin && <DroppedPinCard pin={pin} onClose={() => setPin(null)} onDirections={() => {
+          setRouteTo({ lat: pin.lat, lng: pin.lng, address: pin.label === "Dropped pin" ? pin.address : pin.label });
+          setPin(null);
+        }} />}
+        <MapNavigation routeTo={routeTo} onRouteToHandled={() => setRouteTo(null)} location={hasLocation ? userLocation : null} heading={travelHeading ?? (hasHeading ? heading : null)} compassControl={needsPermission && (
             <Button aria-label="Enable compass" disabled={compassLoading} onClick={requestPermission} size="lg" className="w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 text-white shadow-lg">
-              <Compass className="w-6 h-6" stroke="currentColor" />
+              <Compass className="size-7" stroke="currentColor" />
             </Button>
-        )} cameraControl={user ? <CameraCapture onCapture={resetCapture} /> : !isAuthLoading ? <SignInToReport /> : null} />
+        )} cameraControl={user ? (
+            <Button aria-label={cameraOn ? "Turn off camera mode" : "Turn on camera mode"} aria-pressed={cameraOn} onClick={toggleCamera} size="lg"
+              className={`w-14 h-14 rounded-full shadow-lg ${cameraOn ? "bg-red-500 hover:bg-red-600 text-white" : ""}`}>
+              {cameraOn ? <CameraOff className="size-7" /> : <Camera className="size-7" />}
+            </Button>
+          ) : !isAuthLoading ? <SignInToReport /> : null} />
         <div className="fixed bottom-24 left-4 right-24 z-20 flex max-h-[60vh] flex-col gap-3 overflow-y-auto sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-sm">
-        {compassError && <p role="status" className="rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-lg">{compassError}</p>}
+        <NoticeToast message={compassError} />
+        <CameraSafetyDialog open={showCameraSafety} onCancel={() => setShowCameraSafety(false)} onAccept={acceptCameraSafety} />
+        {cameraOn && user && <CameraMode location={hasLocation && userLocation ? { ...userLocation, accuracy: locationAccuracy } : null} onStop={() => setCameraOn(false)} onSaved={() => setReload((value) => value + 1)} />}
         {updatesDisconnected && (
           <div role="status" className="rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-lg">
             Live updates are temporarily unavailable. Refresh to check for new reports.
             <Button className="mt-2" size="sm" variant="outline" disabled={loading} onClick={() => setReload((value) => value + 1)}>Refresh map</Button>
-          </div>
-        )}
-        {capturedFrame && capturedImageUrl && (
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-xl">
-            <img
-              src={capturedImageUrl}
-              alt="Captured road scene"
-              className="h-16 w-16 rounded object-cover"
-            />
-            <div className="min-w-0 text-xs">
-              <p className="font-medium">Capture ready</p>
-              <p className="text-muted-foreground">
-                {capturedFrame.lat.toFixed(5)}, {capturedFrame.lng.toFixed(5)}
-              </p>
-              <p className="text-muted-foreground">
-                {new Date(capturedFrame.capturedAt).toLocaleString()}
-              </p>
-              {reportStatus === "detected" && <p role="status">Pothole report saved.</p>}
-              {reportStatus === "not-detected" && <p role="status">No pothole detected.</p>}
-              {reportStatus === "signed-out" && <p role="alert">Please <Link to="/login" className="underline">sign in</Link> to submit this capture.</p>}
-              {reportStatus === "error" && (
-                <p role="alert" className="text-destructive">Could not submit capture. Please try again.</p>
-              )}
-            </div>
-            <Button
-              size="sm"
-              onClick={() => void submitCapture()}
-              disabled={reportStatus === "loading" || reportStatus === "detected" || reportStatus === "not-detected"}
-            >
-              {reportStatus === "loading" ? "Analyzing..." : "Analyze"}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => resetCapture(null)}
-              aria-label="Discard capture"
-            >
-              Discard
-            </Button>
           </div>
         )}
         {/* Preserve the original successful map view; expose load status nonvisually. */}

@@ -1,5 +1,7 @@
+import { LogOut } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import NotificationBell from "@/components/ui/notificationBell";
 import {
   Disclosure,
   DisclosureButton,
@@ -58,7 +60,7 @@ export const Navbar = () => {
             </DisclosureButton>
           </div>
           <div className="flex flex-1 items-center justify-center sm:items-stretch sm:justify-start">
-            <div className="flex shrink-0 items-center">
+            <div className="hidden shrink-0 items-center sm:flex">
               <Link to="/">
                 <img
                   alt="Open Pothole Map"
@@ -89,7 +91,8 @@ export const Navbar = () => {
               </div>
             </div>
           </div>
-          <div className="flex flex-right inset-y-0 right-0 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+          <div className="flex flex-right inset-y-0 right-0 flex items-center gap-4 pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+            <NotificationBell />
             <ThemeToggle />
             <ProfileDropdown />
           </div>
@@ -129,7 +132,10 @@ const MobileNavbar = () => {
   return (
     <Disclosure
       as="nav"
-      className="fixed w-full bg-transparent after:pointer-events-none after:absolute after:inset-x-0 z-10">
+      // Over the map the bar floats on the map; elsewhere it needs its own space and background so page content does not slide under it.
+      className={location.pathname === "/map"
+        ? "fixed w-full bg-transparent after:pointer-events-none after:absolute after:inset-x-0 z-10"
+        : "sticky top-0 z-10 w-full border-b border-border bg-background/95 backdrop-blur"}>
       <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8">
         <div className="relative flex h-16 items-center justify-between">
           <div className="absolute inset-y-0 left-1 flex items-center sm:hidden">
@@ -170,7 +176,8 @@ const MobileNavbar = () => {
               </div>
             </div>
           </div>
-          <div className="flex flex-right inset-y-0 right-0 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+          <div className="flex flex-right inset-y-0 right-0 flex items-center gap-4 pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+            <NotificationBell />
             <ThemeToggle />
             <ProfileDropdown />
           </div>
@@ -213,7 +220,7 @@ const ProfileDropdown = () => {
   };
 
   return (
-    <Menu as="div" className="relative ml-3">
+    <Menu as="div" className="relative">
       <MenuButton className="relative flex">
         <span className="absolute -inset-1.5" />
         <span className="sr-only">Open user menu</span>
@@ -244,20 +251,15 @@ const ProfileDropdown = () => {
                 Your profile
               </Link>
             </MenuItem>
-            <MenuItem>
-              <a
-                href="#"
-                className="block px-4 py-2 text-sm text-gray-300 data-focus:bg-white/5 data-focus:outline-hidden">
-                Settings
-              </a>
-            </MenuItem>
 
+            <div role="none" className="my-1 h-px bg-white/10" />
             <MenuItem>
               <a
                 href="#"
-                className="block px-4 py-2 text-sm text-gray-300 data-focus:bg-white/5 data-focus:outline-hidden"
+                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-400 data-focus:bg-red-500/10 data-focus:text-red-300 data-focus:outline-hidden"
                 onClick={handleLogout}>
-                Log Out
+                <LogOut className="size-4" aria-hidden="true" />
+                Sign Out
               </a>
             </MenuItem>
           </>

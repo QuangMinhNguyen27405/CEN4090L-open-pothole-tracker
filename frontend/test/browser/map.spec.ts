@@ -90,7 +90,7 @@ test.beforeEach(async ({ page, context }) => {
     return route.continue();
   });
   await page.addInitScript(() => {
-    Object.defineProperty(window, "google", { value: { maps: { TravelMode: { DRIVING: "DRIVING" } } } });
+    Object.defineProperty(window, "google", { value: { maps: { TravelMode: { DRIVING: "DRIVING" }, Circle: class { setMap() {} setOptions() {} } } } });
     const position = { coords: { latitude: 30.44, longitude: -84.28, accuracy: 5 }, timestamp: Date.now() };
     Object.defineProperty(navigator, "geolocation", { value: {
       watchPosition: (success: (p: unknown) => void) => { setTimeout(() => success(position)); return 1; },
@@ -134,6 +134,7 @@ test.beforeEach(async ({ page, context }) => {
   await page.route("**/api/potholes?*", route => route.fulfill({ json: { data: [pothole] } }));
   await page.route("**/api/potholes/42/confirmations", route => route.fulfill({ json: { still_there: 0, not_there: 0, my_response: null } }));
   await page.route("**/api/potholes/nearby?*", route => route.fulfill({ json: [pothole] }));
+  await page.route("**/api/notifications", route => route.fulfill({ json: { data: { items: [], unreadCount: 0 } } }));
 });
 
 test.afterEach(async ({ page }, testInfo) => {
@@ -223,64 +224,122 @@ async function tabTo(page: Page, target: Locator, dialog?: Locator) {
   await expect(target).toBeFocused();
 }
 
-test("camera controls complete keyboard tasks and restore focus", async ({ page }) => {
-  await page.goto('/map');
-  const trigger = page.getByRole('button', { name: 'Capture pothole image' });
-  await expect(trigger).toBeVisible();
-  await tabTo(page, trigger);
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Capture a pothole' });
-  const start = dialog.getByRole('button', { name: 'Start camera', exact: true });
-  await expect(start).toBeFocused();
-  await page.keyboard.press('Enter');
-  const capture = dialog.getByRole('button', { name: 'Capture', exact: true });
-  await expect(capture).toBeEnabled();
-  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
-  await tabTo(page, capture, dialog);
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('Capture ready', { exact: true })).toBeVisible();
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+const cameraOverlay = (page: Page) => page.getByRole("region", { name: "Camera mode" });
+// The overlay has its own stop button with the same name, so the map toggle is the one that reports a pressed state.
+const cameraToggle = (page: Page) => page.locator('button[aria-pressed][aria-label$="camera mode"]');
 
-  // Verify the existing Close action and Escape separately, without assuming a tab order.
-  await page.keyboard.press('Enter');
-  const close = dialog.getByRole('button', { name: 'Close', exact: true });
-  await expect(start).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(capture).toBeEnabled();
-  await tabTo(page, close, dialog);
-  await page.keyboard.press('Enter');
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(start).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+async function startCamera(page: Page) {
+  await page.getByRole("button", { name: "Turn on camera mode" }).click();
+  const notice = page.getByRole("dialog", { name: "Before you turn on camera mode" });
+  if (await notice.isVisible().catch(() => false)) await notice.getByRole("button", { name: "I understand, turn on" }).click();
+  await expect.poll(() => cameraOverlay(page).locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+}
+
+test("camera mode turns on from the keyboard, shows the safety notice once, and turns off", async ({ page }) => {
+  await page.route("**/api/detections/report?*", route => route.fulfill({ json: { detected: false } }));
+  await page.goto("/map");
+  const toggle = cameraToggle(page);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await tabTo(page, toggle);
+  await page.keyboard.press("Enter");
+  const notice = page.getByRole("dialog", { name: "Before you turn on camera mode" });
+  await expect(notice).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(notice).toHaveCount(0);
+  await expect(cameraOverlay(page)).toHaveCount(0);
+
+  await toggle.click();
+  await notice.getByRole("button", { name: "I understand, turn on" }).click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => cameraOverlay(page).locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+  await expect(cameraOverlay(page).getByRole("status")).toHaveText("Scanning. No pothole in view.");
+
+  await cameraOverlay(page).getByRole("button", { name: "Turn off camera mode" }).click();
+  await expect(cameraOverlay(page)).toHaveCount(0);
+  await toggle.click();
+  await expect(notice).toHaveCount(0);
+  await expect(cameraOverlay(page)).toBeVisible();
 });
 
-test("discarding a submitted capture prevents its delayed response from changing the next capture", async ({ page }) => {
+test("live frames carry the map location and detected potholes are counted and refresh the map", async ({ page }) => {
+  const reports: URLSearchParams[] = [];
+  await page.route("**/api/detections/report?*", route => {
+    reports.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: { detected: true, confidence: 0.87, pothole: { ...pothole, _id: 43 } } });
+  });
+  await page.goto("/map");
+  await expect(page.getByRole("button", { name: "View pothole 42" })).toBeVisible();
+  let listReads = 0;
+  await page.route("**/api/potholes?*", route => { listReads++; return route.fulfill({ json: { data: [pothole] } }); });
+  await startCamera(page);
+  await expect(cameraOverlay(page).getByRole("status")).toHaveText("Pothole found and pinned on the map.");
+  await expect(cameraOverlay(page).getByText("1 pothole found")).toBeVisible();
+  await expect(cameraOverlay(page).getByText(/Last: 87% confidence at 30\.44000, -84\.28000/)).toBeVisible();
+  expect(reports[0].get("lat")).toBe("30.44");
+  expect(reports[0].get("lng")).toBe("-84.28");
+  expect(reports[0].get("gpsAccuracy")).toBe("5");
+  await expect.poll(() => listReads).toBeGreaterThan(0);
+  // A repeat at the same spot is suppressed instead of reported again.
+  await expect(cameraOverlay(page).getByRole("status")).toHaveText("Pothole just saved here. Keep moving.");
+  expect(reports).toHaveLength(1);
+});
+
+test("camera and location denial show recoverable messages", async ({ page }) => {
+  await page.goto("/map");
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Denied", "NotAllowedError"); };
+  });
+  await page.getByRole("button", { name: "Turn on camera mode" }).click();
+  await page.getByRole("button", { name: "I understand, turn on" }).click();
+  await expect(cameraOverlay(page).getByRole("alert")).toContainText("Camera permission was denied");
+  await cameraOverlay(page).getByRole("button", { name: "Turn off camera mode" }).click();
+
+  await page.addInitScript(() => {
+    navigator.geolocation.watchPosition = (_success, error) => { setTimeout(() => error?.({ code: 1, message: "Denied" } as GeolocationPositionError)); return 1; };
+    navigator.geolocation.getCurrentPosition = (_success, error) => setTimeout(() => error?.({ code: 1, message: "Denied" } as GeolocationPositionError));
+  });
+  await page.reload();
+  await startCamera(page);
+  await expect(cameraOverlay(page).getByRole("status")).toContainText("Waiting for GPS");
+});
+
+test("turning camera mode off ignores a detection response that arrives later", async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   let submitted = false;
   await page.route("**/api/detections/report?*", async route => {
     submitted = true; await held;
-    await route.fulfill({ json: { detected: true } }).catch(() => {});
+    await route.fulfill({ json: { detected: true, confidence: 0.9 } }).catch(() => {});
   });
   await page.goto("/map");
-  async function capture() {
-    await page.getByRole("button", { name: "Capture pothole image" }).click();
-  await page.getByRole("button", { name: "Start camera", exact: true }).click();
-    await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
-    await page.getByRole("button", { name: "Capture", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeVisible();
-  }
-  await capture(); await page.getByRole("button", { name: "Analyze", exact: true }).click();
+  await startCamera(page);
   await expect.poll(() => submitted).toBe(true);
-  await page.getByRole("button", { name: "Discard capture" }).click();
-  await capture(); release();
-  await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeEnabled();
-  await expect(page.getByText("Pothole report saved.", { exact: true })).toHaveCount(0);
+  await cameraOverlay(page).getByRole("button", { name: "Turn off camera mode" }).click();
+  release();
+  await page.route("**/api/detections/report?*", route => route.fulfill({ json: { detected: false } }));
+  await startCamera(page);
+  await expect(cameraOverlay(page).getByText("0 potholes found")).toBeVisible();
+  await expect(cameraOverlay(page).getByRole("status")).not.toHaveText("Pothole found and pinned on the map.");
+});
+
+test("temporary detector errors keep scanning, an outage stops with a message, and panels fit the viewport", async ({ page }) => {
+  let status = 500;
+  await page.route("**/api/detections/report?*", route => route.fulfill({ status, json: { message: "Detector error" } }));
+  await page.goto("/map");
+  await startCamera(page);
+  await expect(cameraOverlay(page).getByRole("status")).toHaveText("Could not check the last frame. Still trying.");
+  await event(page, "test:error");
+  const overlay = await cameraOverlay(page).boundingBox();
+  const refresh = await page.getByRole("button", { name: "Refresh map" }).boundingBox();
+  const separate = overlay!.y + overlay!.height <= refresh!.y || refresh!.y + refresh!.height <= overlay!.y;
+  expect(separate, "camera panel and refresh notice overlap").toBe(true);
+  for (const box of [overlay!, refresh!]) {
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+  status = 503;
+  await expect(cameraOverlay(page).getByRole("alert")).toHaveText("Pothole detection is not set up on the server.");
 });
 
 test("confirmation submits the chosen value and displays the returned totals", async ({ page }) => {
@@ -297,44 +356,6 @@ test("confirmation submits the chosen value and displays the returned totals", a
   await expect(summary.getByText("1", { exact: true })).toBeVisible();
 });
 
-test("camera and location denial show recoverable messages", async ({ page }) => {
-  await page.goto("/map");
-  await page.evaluate(() => {
-    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Denied", "NotAllowedError"); };
-  });
-  await page.getByRole("button", { name: "Capture pothole image" }).click();
-  await page.getByRole("button", { name: "Start camera", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Camera permission was denied");
-  await page.keyboard.press("Escape");
-  await page.reload();
-  await page.evaluate(() => {
-    navigator.geolocation.getCurrentPosition = (_success, error) => error?.({ code: 1, message: "Denied" } as GeolocationPositionError);
-  });
-  await page.getByRole("button", { name: "Capture pothole image" }).click();
-  await page.getByRole("button", { name: "Start camera", exact: true }).click();
-  await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Location permission is needed");
-  await expect(page.getByRole("button", { name: "Capture", exact: true })).toBeEnabled();
-});
-
-test("closing the camera ignores a GPS response that arrives later", async ({ page }) => {
-  await page.goto("/map");
-  await page.evaluate(() => {
-    navigator.geolocation.getCurrentPosition = success => {
-      window.addEventListener("test:gps", () => success({ coords: { latitude: 30, longitude: -84, accuracy: 5 }, timestamp: Date.now() } as GeolocationPosition), { once: true });
-    };
-  });
-  await page.getByRole("button", { name: "Capture pothole image" }).click();
-  await page.getByRole("button", { name: "Start camera", exact: true }).click();
-  await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Capturing..." })).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await event(page, "test:gps");
-  await expect(page.getByText("Capture ready", { exact: true })).toHaveCount(0);
-});
-
 test("failed live refresh never announces success; manual retry recovers", async ({ page }) => {
   await page.goto("/map");
   await expect(page.getByRole("button", { name: "View pothole 42" })).toBeVisible();
@@ -345,25 +366,6 @@ test("failed live refresh never announces success; manual retry recovers", async
   await page.route("**/api/potholes?*", route => route.fulfill({ json: { data: [pothole] } }));
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByText("Pothole information updated. Map refreshed.")).toBeVisible();
-});
-
-test("submission errors can be retried and stacked panels stay within the viewport", async ({ page }) => {
-  await page.route("**/api/detections/report?*", route => route.fulfill({ status: 503, json: { error: "Detector unavailable" } }));
-  await page.goto("/map");
-  await page.getByRole("button", { name: "Capture pothole image" }).click();
-  await page.getByRole("button", { name: "Start camera", exact: true }).click();
-  await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
-  await page.getByRole("button", { name: "Analyze", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Could not submit capture");
-  await event(page, "test:error");
-  const capture = await page.getByText("Capture ready", { exact: true }).boundingBox();
-  const refresh = await page.getByRole("button", { name: "Refresh map" }).boundingBox();
-  expect(capture!.y).toBeGreaterThan(refresh!.y + refresh!.height);
-  expect(capture!.x + capture!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await page.route("**/api/detections/report?*", route => route.fulfill({ json: { detected: false } }));
-  await page.getByRole("button", { name: "Analyze", exact: true }).click();
-  await expect(page.getByText("No pothole detected.", { exact: true })).toBeVisible();
 });
 
 test("anonymous visitors see a sign-in link instead of confirmation controls", async ({ page }) => {

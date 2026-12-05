@@ -16,7 +16,7 @@ import { getApiErrorMessage } from "@/utils/apiError";
 
 const LoginPage = () => {
   return (
-    <main className="flex items-center justify-center bg-background px-4 py-20">
+    <main className="flex flex-1 items-center justify-center bg-background px-4 py-20">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">
@@ -57,8 +57,6 @@ const LoginPage = () => {
 export const LoginWithGoogle = () => {
   const { user, googleLoginMutation } = useAuth();
   const { isPending, error } = googleLoginMutation;
-
-  console.log(error);
 
   const navigate = useNavigate();
 
@@ -108,6 +106,11 @@ export const LoginWithGoogle = () => {
         </svg>
         Continue with Google
       </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        By continuing with Google, you confirm you are at least 13 and agree to the{" "}
+        <Link to="/terms" className="underline">Terms of Use</Link> and{" "}
+        <Link to="/privacy" className="underline">Privacy Policy</Link>.
+      </p>
     </>
   );
 };

@@ -6,6 +6,7 @@ import express from "express";
 import { pool } from "../src/db.ts";
 import { errorHandler } from "../src/middleware/error.middleware.ts";
 import { signAccessToken } from "../src/middleware/auth.middleware.ts";
+import { UserAdminModel } from "../src/models/user-admin.model.ts";
 import { UserModel, type User, type UserWithPassword } from "../src/models/user.model.ts";
 import { router } from "../src/routes/index.ts";
 
@@ -35,6 +36,7 @@ const user = (id: number, overrides: Partial<User> = {}): User => ({
   avatarUrl: null,
   firebaseUid: null,
   isActive: true,
+  tokenVersion: 0,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   ...overrides,
@@ -118,7 +120,7 @@ test("a user can delete their own account and an admin can delete another", asyn
 
 test("no profile update can change a role", async () => {
   const update = mock.method(UserModel, "update", async () => user(SELF_ID));
-  const setRole = mock.method(UserModel, "setRole", async () => {});
+  const setRole = mock.method(UserAdminModel, "changeRole", async () => ({ outcome: "changed" as const, user: null }));
   const body = { username: "changed", role: "admin" };
 
   await send("PUT", "/me", SELF_ID, body);
@@ -132,10 +134,11 @@ test("no profile update can change a role", async () => {
 });
 
 test("a user cannot take an email already in use", async () => {
+  mock.method(UserModel, "findByIdWithPassword", async () => withPassword());
   mock.method(UserModel, "findByEmail", async () => ({ ...withPassword(), id: OTHER_ID }));
   const update = mock.method(UserModel, "update", async () => user(SELF_ID));
 
-  const response = await send("PUT", "/me", SELF_ID, { email: "taken@example.test" });
+  const response = await send("PUT", "/me", SELF_ID, { email: "taken@example.test", currentPassword: PASSWORD });
 
   assert.equal(response.status, 400);
   assert.equal(update.mock.callCount(), 0);

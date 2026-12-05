@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/auth";
 import { LoginWithGoogle } from "@/components/pages/auth/loginPage";
 import { getApiErrorMessage } from "@/utils/apiError";
+import { MIN_PASSWORD_LENGTH } from "@/utils/passwordRules";
 
 const SignupPage = () => {
   return (
@@ -57,6 +58,7 @@ const EmailSignup = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const { signupMutation } = useAuth();
 
   const { data, isPending, error } = signupMutation;
@@ -103,8 +105,30 @@ const EmailSignup = () => {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          aria-describedby="password-hint"
+          minLength={MIN_PASSWORD_LENGTH}
+          autoComplete="new-password"
           required
         />
+        <p id="password-hint" className="text-xs text-muted-foreground">
+          At least {MIN_PASSWORD_LENGTH} characters.
+        </p>
+      </div>
+
+      <div className="flex items-start gap-2 text-sm">
+        <input
+          id="accept-terms"
+          type="checkbox"
+          className="mt-1 h-4 w-4 shrink-0 accent-primary"
+          checked={acceptedTerms}
+          onChange={(e) => setAcceptedTerms(e.target.checked)}
+          required
+        />
+        <label htmlFor="accept-terms">
+          I am at least 13 years old and agree to the{" "}
+          <Link to="/terms" className="underline" target="_blank">Terms of Use</Link> and{" "}
+          <Link to="/privacy" className="underline" target="_blank">Privacy Policy</Link>.
+        </label>
       </div>
 
       {error && (
@@ -121,8 +145,8 @@ const EmailSignup = () => {
 
       <Button
         className="w-full"
-        disabled={isPending}
-        onClick={() => signupMutation.mutate({ email, password, username })}>
+        disabled={isPending || !acceptedTerms}
+        onClick={() => signupMutation.mutate({ email, password, username, acceptedTerms })}>
         {isPending ? "Signing up..." : "Sign up"}
       </Button>
     </div>

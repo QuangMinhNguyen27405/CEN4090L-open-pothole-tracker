@@ -4,16 +4,17 @@ import { Button } from "@/components/ui/button";
 import PotholeToast from "@/components/ui/potholeToast";
 import { calculateDistance, isPotholeAhead } from "@/utils/geoUtils";
 import { potholeService } from "@/services/potholeService";
-import Direction, { type Place } from "./direction";
+import Direction, { type Place, type RouteOption } from "./direction";
 import LocationDrawer from "./locationDrawer";
 
-export default function MapNavigation({ location, heading, compassControl, cameraControl }: {
+export default function MapNavigation({ location, heading, compassControl, cameraControl, routeTo, onRouteToHandled }: {
   location: Place | null; heading: number | null; compassControl: ReactNode; cameraControl: ReactNode;
+  routeTo: Place | null; onRouteToHandled: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<Place | null>(null);
   const [destination, setDestination] = useState<Place | null>(null);
-  const [routes, setRoutes] = useState<google.maps.DirectionsRoute[] | null>(null);
+  const [routes, setRoutes] = useState<RouteOption[] | null>(null);
   const [selectedRoute, setSelectedRoute] = useState(0);
   const [driving, setDriving] = useState(false);
   const [error, setError] = useState("");
@@ -23,11 +24,22 @@ export default function MapNavigation({ location, heading, compassControl, camer
   const lastWarning = useRef({ id: "", time: 0 });
   const current = useRef({ location, heading });
   current.current = { location, heading };
-  const receiveRoutes = useCallback((result: google.maps.DirectionsRoute[] | null) => {
+  const receiveRoutes = useCallback((result: RouteOption[] | null) => {
     setRoutes(result); setSelectedRoute(0);
   }, []);
   const changeOrigin = (place: Place | null) => { setOrigin(place); setRoutes(null); setDriving(false); };
   const changeDestination = (place: Place | null) => { setDestination(place); setRoutes(null); setDriving(false); };
+
+  useEffect(() => {
+    if (!routeTo) return;
+    const here = current.current.location;
+    setDestination(routeTo);
+    if (here) setOrigin({ ...here, address: "Current Location" });
+    setRoutes(null);
+    setDriving(false);
+    setOpen(true);
+    onRouteToHandled();
+  }, [routeTo, onRouteToHandled]);
 
   useEffect(() => {
     if (!driving) { setWarning(null); setNearbyError(false); return; }
@@ -76,9 +88,9 @@ export default function MapNavigation({ location, heading, compassControl, camer
       onStart={() => { if (routes?.[selectedRoute]) { lastWarning.current = { id: "", time: 0 }; setDriving(true); } }} />
     <div className="fixed bottom-6 right-6 z-20 flex flex-col gap-3">
       {compassControl}
-      {driving && <Button aria-label="Stop driving" onClick={() => setDriving(false)} size="lg" className="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg"><Square className="w-6 h-6" fill="currentColor" /></Button>}
+      {driving && <Button aria-label="Stop driving" onClick={() => setDriving(false)} size="lg" className="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg"><Square className="size-6" fill="currentColor" /></Button>}
       {cameraControl}
-      <Button aria-label="Directions" onClick={() => setOpen(true)} size="lg" className="w-14 h-14 rounded-full bg-foreground hover:bg-foreground/90 text-background shadow-lg"><Navigation className="w-6 h-6" /></Button>
+      <Button aria-label="Directions" onClick={() => setOpen(true)} size="lg" className="w-14 h-14 rounded-full bg-foreground hover:bg-foreground/90 text-background shadow-lg"><Navigation className="size-7" /></Button>
     </div>
     <PotholeToast isVisible={driving && warning !== null} distance={warning?.distance} onDismiss={() => setWarning(null)} />
     {driving && !location && <p role="status" className="fixed top-36 left-4 right-4 z-20 rounded-md bg-popover p-3 text-sm text-popover-foreground shadow-lg sm:left-6 sm:right-auto">Location is unavailable. Enable location access for map following and nearby pothole warnings.</p>}

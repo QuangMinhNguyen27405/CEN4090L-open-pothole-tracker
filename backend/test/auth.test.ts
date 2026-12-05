@@ -7,6 +7,7 @@ import jwt from "jsonwebtoken";
 import { pool } from "../src/db.ts";
 import { errorHandler } from "../src/middleware/error.middleware.ts";
 import { signAccessToken } from "../src/middleware/auth.middleware.ts";
+import { TERMS_VERSION } from "../src/controllers/auth.controller.ts";
 import { UserModel, type User, type UserWithPassword } from "../src/models/user.model.ts";
 import { router } from "../src/routes/index.ts";
 
@@ -42,6 +43,7 @@ const account = (overrides: Partial<UserWithPassword> = {}): UserWithPassword =>
   avatarUrl: null,
   firebaseUid: null,
   isActive: true,
+  tokenVersion: 0,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   passwordHash,
@@ -70,6 +72,7 @@ const validSignup = {
   email: "new@example.test",
   username: "newperson",
   password: "secret12",
+  acceptedTerms: true,
 };
 
 test("signup hashes the password and never returns it", async () => {
@@ -84,6 +87,17 @@ test("signup hashes the password and never returns it", async () => {
   assert.notEqual(stored, validSignup.password);
   assert.ok(await bcrypt.compare(validSignup.password, stored));
   assert.ok(!text.toLowerCase().includes("password"));
+});
+
+test("signup requires accepting the Terms and records which version", async () => {
+  stubFindByEmail(null);
+  const create = mock.method(UserModel, "create", async () => account());
+  const { acceptedTerms: _accepted, ...withoutConsent } = validSignup;
+  assert.equal((await post("/signup", withoutConsent)).status, 400);
+  assert.equal((await post("/signup", { ...validSignup, acceptedTerms: false })).status, 400);
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal((await post("/signup", validSignup)).status, 201);
+  assert.equal(create.mock.calls[0]!.arguments[0]!.termsVersion, TERMS_VERSION);
 });
 
 test("signup ignores a requested role", async () => {

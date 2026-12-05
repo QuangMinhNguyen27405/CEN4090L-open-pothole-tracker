@@ -24,6 +24,7 @@ const LoginResponseSchema = zod.object({
     email: zod.string(),
     role: zod.enum(["user", "admin"]).default("user"),
     avatarUrl: zod.string().optional(),
+    authProvider: zod.enum(["google", "email"]).optional(),
   }),
 });
 
@@ -48,6 +49,7 @@ type User = {
   username: string;
   role: "user" | "admin";
   avatarUrl?: string;
+  authProvider?: "google" | "email";
 };
 
 type AuthContextType = {
@@ -69,7 +71,7 @@ type AuthContextType = {
   signupMutation: UseMutationResult<
     { data: User },
     Error,
-    { email: string; password: string; username: string },
+    { email: string; password: string; username: string; acceptedTerms: boolean },
     unknown
   >;
   updateProfileMutation: UseMutationResult<
@@ -146,15 +148,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       email,
       password,
       username,
+      acceptedTerms,
     }: {
       email: string;
       password: string;
       username: string;
+      acceptedTerms: boolean;
     }) =>
       request({
         method: "POST",
         url: "/auth/signup",
-        data: { email, password, username },
+        data: { email, password, username, acceptedTerms },
         schema: SignUpResponseSchema,
       }),
   });

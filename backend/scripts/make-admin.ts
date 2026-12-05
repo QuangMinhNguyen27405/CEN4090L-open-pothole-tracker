@@ -1,4 +1,5 @@
 import { pool } from "../src/db.ts";
+import { UserAdminModel } from "../src/models/user-admin.model.ts";
 import { UserModel } from "../src/models/user.model.ts";
 
 export type GrantAdminResult = "granted" | "already_admin" | "not_found" | "inactive";
@@ -9,7 +10,7 @@ export const grantAdmin = async (email: string): Promise<GrantAdminResult> => {
   if (!user.isActive) return "inactive";
   if (user.role === "admin") return "already_admin";
 
-  await UserModel.setRole(user.id, "admin");
+  await UserAdminModel.changeRole({ targetId: user.id, role: "admin", actorId: null });
   return "granted";
 };
 

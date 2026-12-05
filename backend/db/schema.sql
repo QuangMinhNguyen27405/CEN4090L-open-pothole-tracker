@@ -9,6 +9,11 @@ CREATE TABLE users (
   firebase_uid text UNIQUE,
   avatar_url text,
   is_active boolean NOT NULL DEFAULT true,
+  token_version integer NOT NULL DEFAULT 0,
+  notify_report_reviewed boolean NOT NULL DEFAULT true,
+  notify_report_confirmed boolean NOT NULL DEFAULT true,
+  terms_version text,
+  terms_accepted_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -55,3 +60,26 @@ CREATE TABLE confirmations (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (pothole_id, user_id)
 );
+
+CREATE TABLE notifications (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  type text NOT NULL CHECK (type IN ('report_reviewed', 'report_confirmed', 'role_changed')),
+  pothole_id integer REFERENCES potholes (id) ON DELETE CASCADE,
+  message text NOT NULL,
+  read_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
+
+CREATE TABLE role_changes (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer REFERENCES users (id) ON DELETE SET NULL,
+  changed_by integer REFERENCES users (id) ON DELETE SET NULL,
+  old_role text NOT NULL CHECK (old_role IN ('user', 'admin')),
+  new_role text NOT NULL CHECK (new_role IN ('user', 'admin')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX role_changes_created_idx ON role_changes (created_at DESC);

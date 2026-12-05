@@ -28,7 +28,7 @@ const ViewerConfirmationSummarySchema = ConfirmationSummarySchema.extend({
 
 export type ViewerConfirmationSummary = z.infer<typeof ViewerConfirmationSummarySchema>;
 
-const DetectionReportSchema = z.object({ detected: z.boolean() });
+const DetectionReportSchema = z.object({ detected: z.boolean(), confidence: z.number().min(0).max(1).optional() });
 
 export const potholeService = {
   async getNearby(point: { lat: number; lng: number }, signal?: AbortSignal): Promise<Pothole[]> {
@@ -75,7 +75,7 @@ export const potholeService = {
     lng: number;
     capturedAt: string;
     gpsAccuracy: number;
-  }, signal?: AbortSignal): Promise<{ detected: boolean }> {
+  }, signal?: AbortSignal): Promise<z.infer<typeof DetectionReportSchema>> {
     const params = new URLSearchParams({
       lat: String(frame.lat),
       lng: String(frame.lng),

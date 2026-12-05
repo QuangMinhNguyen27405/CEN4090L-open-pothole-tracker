@@ -4,12 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { Place } from "./direction";
+import { searchAddresses, type AddressSuggestion } from "@/utils/addressSearch";
+import { logger } from "@/utils/logger";
+import type { Place, RouteOption } from "./direction";
 
 export default function LocationDrawer({ open, onOpenChange, location, origin, destination, setOrigin, setDestination, routes, selectedRoute, setSelectedRoute, driving, onStart, error, retry }: {
   open: boolean; onOpenChange: (open: boolean) => void; location: Place | null;
   origin: Place | null; destination: Place | null; setOrigin: (place: Place | null) => void; setDestination: (place: Place | null) => void;
-  routes: google.maps.DirectionsRoute[] | null; selectedRoute: number; setSelectedRoute: (index: number) => void;
+  routes: RouteOption[] | null; selectedRoute: number; setSelectedRoute: (index: number) => void;
   driving: boolean; onStart: () => void; error: string; retry: () => void;
 }) {
   return <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
@@ -25,11 +27,11 @@ export default function LocationDrawer({ open, onOpenChange, location, origin, d
           <div className="p-2 space-y-2">{routes.map((route, i) => <button key={i} type="button" aria-pressed={i === selectedRoute}
             className={`w-full text-left p-3 rounded-md cursor-pointer transition-colors ${i === selectedRoute ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/80"}`}
             onClick={() => setSelectedRoute(i)}>
-            <p className="text-sm font-medium">{route.summary || `Route ${i + 1}`}</p>
-            <p className="text-xs text-muted-foreground">{route.legs[0]?.distance?.text} • {route.legs[0]?.duration?.text}</p>
+            <p className="text-sm font-medium">{route.label}</p>
+            <p className={`text-xs ${i === selectedRoute ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{[route.duration, route.distance].filter(Boolean).join(" · ")}</p>
           </button>)}</div>
         </ScrollArea>}
-        {!driving && <div className="mt-4"><Button disabled={!routes?.[selectedRoute]} className="w-full bg-blue-500 hover:bg-blue-600 text-white" onClick={() => { onStart(); onOpenChange(false); }}>Start Driving</Button></div>}
+        {!driving && <div className="mt-4 space-y-2"><p className="text-xs text-muted-foreground">Set up your route before you drive. Keep your eyes on the road; pothole alerts may be incomplete.</p><Button disabled={!routes?.[selectedRoute]} className="w-full bg-blue-500 hover:bg-blue-600 text-white" onClick={() => { onStart(); onOpenChange(false); }}>Start Driving</Button></div>}
       </div>
     </DrawerContent>
   </Drawer>;
@@ -39,43 +41,46 @@ function PlacesAutocomplete({ label, place, setPlace, currentPosition }: {
   label: string; place: Place | null; setPlace: (place: Place | null) => void; currentPosition?: Place | null;
 }) {
   const places = useMapsLibrary("places");
-  const geocoding = useMapsLibrary("geocoding");
   const [input, setInput] = useState(place?.address || "");
-  const [suggestions, setSuggestions] = useState<google.maps.places.AutocompletePrediction[]>([]);
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [error, setError] = useState("");
   const version = useRef(0);
+  const sessionToken = useRef<google.maps.places.AutocompleteSessionToken | undefined>(undefined);
   useEffect(() => () => { version.current++; }, []);
+  useEffect(() => { if (place?.address) setInput(place.address); }, [place?.address]);
   useEffect(() => {
     if (!input || input === place?.address) { setSuggestions([]); return; }
     if (!places) { setError("Address search is loading or unavailable."); return; }
     let active = true;
     const timer = window.setTimeout(() => {
-      try {
-        const service = new places.AutocompleteService();
-        service.getPlacePredictions({ input }, (results, status) => {
-          if (!active) return;
-          setSuggestions(results || []);
-          setError(status === "OK" ? "" : status === "ZERO_RESULTS" ? "No matching addresses." : "Address search is unavailable. Please try again.");
-        });
-      } catch {
+      sessionToken.current ??= new places.AutocompleteSessionToken();
+      searchAddresses(places, input, sessionToken.current).then((results) => {
+        if (!active) return;
+        setSuggestions(results);
+        setError(results.length ? "" : "No matching addresses.");
+      }).catch((searchError: unknown) => {
+        logger.error("Address search failed:", searchError);
         if (active) { setSuggestions([]); setError("Address search is unavailable. Please try again."); }
-      }
+      });
     }, 300);
     return () => { active = false; window.clearTimeout(timer); };
   }, [input, place, places]);
-  const select = async (prediction: google.maps.places.AutocompletePrediction) => {
+  const select = async (suggestion: AddressSuggestion) => {
     const request = ++version.current;
     setSuggestions([]);
-    if (!geocoding) { setError("Address lookup is unavailable. Please try again."); return; }
+    // A session ends when a place is fetched, so the next search starts a new billing session.
+    sessionToken.current = undefined;
     try {
-      const response = await new geocoding.Geocoder().geocode({ placeId: prediction.place_id });
+      const point = await suggestion.resolve();
       if (request !== version.current) return;
-      const point = response.results[0]?.geometry.location;
       if (!point) throw new Error("No location");
-      setInput(prediction.description);
-      setPlace({ lat: point.lat(), lng: point.lng(), address: prediction.description });
+      setInput(suggestion.text);
+      setPlace({ ...point, address: suggestion.text });
       setError("");
-    } catch { if (request === version.current) setError("Could not find that address. Please try again."); }
+    } catch (lookupError) {
+      logger.error("Address lookup failed:", lookupError);
+      if (request === version.current) setError("Could not find that address. Please try again.");
+    }
   };
   return <div className="items-center justify-center text-foreground bg-background">
     <p className="block pl-2 text-sm font-medium text-foreground">{label}</p>
@@ -87,7 +92,7 @@ function PlacesAutocomplete({ label, place, setPlace, currentPosition }: {
         {currentPosition && !place && <CommandItem onSelect={() => {
           version.current++; setInput("Current Location"); setPlace({ ...currentPosition, address: "Current Location" }); setSuggestions([]); setError("");
         }}>Use current location</CommandItem>}
-        {suggestions.map((prediction) => <CommandItem key={prediction.place_id} value={prediction.description} onSelect={() => void select(prediction)}>{prediction.description}</CommandItem>)}
+        {suggestions.map((suggestion) => <CommandItem key={suggestion.id} value={suggestion.text} onSelect={() => void select(suggestion)}>{suggestion.text}</CommandItem>)}
       </CommandList>
     </Command></div>
     {error && <p role="status" className="text-sm text-destructive">{error}</p>}
