@@ -1,3 +1,4 @@
+import { LogOut } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import NotificationBell from "@/components/ui/notificationBell";
@@ -250,11 +251,13 @@ const ProfileDropdown = () => {
               </Link>
             </MenuItem>
 
+            <div role="none" className="my-1 h-px bg-white/10" />
             <MenuItem>
               <a
                 href="#"
-                className="block px-4 py-2 text-sm text-gray-300 data-focus:bg-white/5 data-focus:outline-hidden"
+                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-400 data-focus:bg-red-500/10 data-focus:text-red-300 data-focus:outline-hidden"
                 onClick={handleLogout}>
+                <LogOut className="size-4" aria-hidden="true" />
                 Sign Out
               </a>
             </MenuItem>
