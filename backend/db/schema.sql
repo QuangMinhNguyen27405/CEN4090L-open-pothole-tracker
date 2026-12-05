@@ -64,7 +64,7 @@ CREATE TABLE confirmations (
 CREATE TABLE notifications (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id integer NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  type text NOT NULL CHECK (type IN ('report_reviewed', 'report_confirmed')),
+  type text NOT NULL CHECK (type IN ('report_reviewed', 'report_confirmed', 'role_changed')),
   pothole_id integer REFERENCES potholes (id) ON DELETE CASCADE,
   message text NOT NULL,
   read_at timestamptz,
@@ -72,3 +72,14 @@ CREATE TABLE notifications (
 );
 
 CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
+
+CREATE TABLE role_changes (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer REFERENCES users (id) ON DELETE SET NULL,
+  changed_by integer REFERENCES users (id) ON DELETE SET NULL,
+  old_role text NOT NULL CHECK (old_role IN ('user', 'admin')),
+  new_role text NOT NULL CHECK (new_role IN ('user', 'admin')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX role_changes_created_idx ON role_changes (created_at DESC);

@@ -45,12 +45,66 @@ const ReviewDetailSchema = ReviewedPotholeSchema.extend({
   }),
 });
 
+const RoleSchema = z.enum(["user", "admin"]);
+
+const ManagedUserSchema = z.object({
+  id: z.number(),
+  email: z.string(),
+  username: z.string(),
+  role: RoleSchema,
+  isActive: z.boolean(),
+  authProvider: z.enum(["email", "google"]),
+  createdAt: z.string(),
+});
+
+const RoleChangeSchema = z.object({
+  id: z.number(),
+  userId: z.number().nullable(),
+  userEmail: z.string().nullable(),
+  changedById: z.number().nullable(),
+  changedByEmail: z.string().nullable(),
+  oldRole: RoleSchema,
+  newRole: RoleSchema,
+  createdAt: z.string(),
+});
+
+export type ManagedUser = z.infer<typeof ManagedUserSchema>;
+export type RoleChange = z.infer<typeof RoleChangeSchema>;
+export type Role = z.infer<typeof RoleSchema>;
+export const USERS_PAGE_SIZE = 20;
+
 export type ReviewStatus = z.infer<typeof ReviewStatusSchema>;
 export type ReviewDecision = Exclude<ReviewStatus, "pending">;
 export type ReviewQueueItem = z.infer<typeof ReviewQueueItemSchema>;
 export type ReviewDetail = z.infer<typeof ReviewDetailSchema>;
 
 export const adminService = {
+  listUsers: (query: string, page: number): Promise<{ items: ManagedUser[]; total: number }> =>
+    request({
+      method: "GET",
+      url: "/admin/users",
+      data: { query: query || undefined, limit: USERS_PAGE_SIZE, offset: page * USERS_PAGE_SIZE },
+      schema: z.object({ data: z.object({ items: z.array(ManagedUserSchema), total: z.number() }) }),
+      options: { includeOnlyDataField: true },
+    }),
+
+  setRole: (id: number, role: Role): Promise<ManagedUser> =>
+    request({
+      method: "PATCH",
+      url: `/admin/users/${id}/role`,
+      data: { role },
+      schema: z.object({ data: ManagedUserSchema }),
+      options: { includeOnlyDataField: true },
+    }),
+
+  roleChanges: (): Promise<RoleChange[]> =>
+    request({
+      method: "GET",
+      url: "/admin/role-changes",
+      schema: z.object({ data: z.array(RoleChangeSchema) }),
+      options: { includeOnlyDataField: true },
+    }),
+
   getQueue: (status: ReviewStatus): Promise<ReviewQueueItem[]> =>
     request({
       method: "GET",

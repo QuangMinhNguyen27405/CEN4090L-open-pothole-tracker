@@ -3,7 +3,7 @@ import { request } from "@/utils/api";
 
 const NotificationSchema = zod.object({
   id: zod.number(),
-  type: zod.enum(["report_reviewed", "report_confirmed"]),
+  type: zod.enum(["report_reviewed", "report_confirmed", "role_changed"]),
   message: zod.string(),
   potholeId: zod.number().nullable(),
   read: zod.boolean(),

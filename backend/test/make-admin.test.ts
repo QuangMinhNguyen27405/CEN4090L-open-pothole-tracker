@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
+import { UserAdminModel } from "../src/models/user-admin.model.ts";
 import { UserModel, type UserWithPassword } from "../src/models/user.model.ts";
 import { grantAdmin } from "../scripts/make-admin.ts";
 
@@ -20,7 +21,7 @@ const account = (overrides: Partial<UserWithPassword>): UserWithPassword => ({
 
 const stubUser = (user: UserWithPassword | null) => {
   mock.method(UserModel, "findByEmail", async () => user);
-  return mock.method(UserModel, "setRole", async () => {});
+  return mock.method(UserAdminModel, "changeRole", async () => ({ outcome: "changed" as const, user: null }));
 };
 
 afterEach(() => mock.restoreAll());
@@ -29,7 +30,7 @@ test("promotes an active user", async () => {
   const setRole = stubUser(account({}));
 
   assert.equal(await grantAdmin("person@example.test"), "granted");
-  assert.deepEqual(setRole.mock.calls[0]?.arguments, [7, "admin"]);
+  assert.deepEqual(setRole.mock.calls[0]?.arguments, [{ targetId: 7, role: "admin", actorId: null }]);
 });
 
 test("leaves an existing admin unchanged", async () => {

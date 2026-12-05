@@ -38,4 +38,6 @@ const clientIp = (req: Request) => req.ip ?? "unknown";
 export const loginLimit = rateLimit({ windowMs: 15 * MINUTE, max: 10, key: (req) => `${clientIp(req)}|${String(req.body?.email ?? "")}` });
 export const signupLimit = rateLimit({ windowMs: 60 * MINUTE, max: 10, key: clientIp });
 export const googleLoginLimit = rateLimit({ windowMs: 15 * MINUTE, max: 20, key: clientIp });
+// Role changes are rare; a burst suggests a stolen admin session, so it is capped per admin.
+export const roleChangeLimit = rateLimit({ windowMs: 15 * MINUTE, max: 20, key: (req) => `role:${req.user?.id ?? clientIp(req)}` });
 export const sensitiveAccountLimit = rateLimit({ windowMs: 15 * MINUTE, max: 5, key: (req) => `user:${req.user?.id ?? clientIp(req)}` });

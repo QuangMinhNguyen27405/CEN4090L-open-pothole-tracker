@@ -1,6 +1,6 @@
 import { pool } from "../db.ts";
 
-export type NotificationType = "report_reviewed" | "report_confirmed";
+export type NotificationType = "report_reviewed" | "report_confirmed" | "role_changed";
 
 export type Notification = {
   id: number;

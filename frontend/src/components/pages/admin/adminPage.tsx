@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import UserManagement from "./userManagement";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,12 @@ import {
   type ReviewStatus,
 } from "@/services/adminService";
 import { getApiErrorMessage } from "@/utils/apiError";
+
+type AdminTab = "reports" | "users";
+const ADMIN_TABS: { value: AdminTab; label: string }[] = [
+  { value: "reports", label: "Reports" },
+  { value: "users", label: "Users" },
+];
 
 const STATUSES: { value: ReviewStatus; label: string }[] = [
   { value: "pending", label: "Pending" },
@@ -200,6 +207,9 @@ const AdminPage = () => {
   const [status, setStatus] = useState<ReviewStatus>("pending");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const isAdmin = user?.role === "admin";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: AdminTab = searchParams.get("tab") === "users" ? "users" : "reports";
+  const selectTab = (next: AdminTab) => setSearchParams(next === "reports" ? {} : { tab: next }, { replace: true });
 
   useEffect(() => {
     if (isLoading) return;
@@ -246,8 +256,30 @@ const AdminPage = () => {
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-10">
-      <h1 className="text-2xl font-semibold">Pothole reviews</h1>
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <h1 className="text-2xl font-semibold">Admin</h1>
+      <div role="tablist" aria-label="Admin sections" className="mt-4 flex gap-1 border-b border-border">
+        {ADMIN_TABS.map((option) => (
+          <button key={option.value} type="button" role="tab" id={`admin-tab-${option.value}`}
+            aria-selected={tab === option.value} aria-controls={`admin-panel-${option.value}`}
+            tabIndex={tab === option.value ? 0 : -1}
+            onClick={() => selectTab(option.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+              const next = ADMIN_TABS[(ADMIN_TABS.findIndex((item) => item.value === tab) + 1) % ADMIN_TABS.length]!.value;
+              selectTab(next);
+              document.getElementById(`admin-tab-${next}`)?.focus();
+            }}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === option.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {tab === "users" ? (
+        <section role="tabpanel" id="admin-panel-users" aria-labelledby="admin-tab-users" className="mt-6">
+          <UserManagement currentUserId={Number(user!.id)} />
+        </section>
+      ) : (
+      <div role="tabpanel" id="admin-panel-reports" aria-labelledby="admin-tab-reports" className="mt-6 grid gap-6 lg:grid-cols-2">
         <section
           aria-label="Review queue"
           className={selectedId ? "hidden lg:block" : undefined}>
@@ -360,6 +392,7 @@ const AdminPage = () => {
           </CardContent>
         </Card>
       </div>
+      )}
     </main>
   );
 };
