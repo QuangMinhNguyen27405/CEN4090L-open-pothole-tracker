@@ -141,6 +141,7 @@ const MobileNavbar = () => {
           <div className="absolute inset-y-0 left-1 flex items-center sm:hidden">
             {/* Mobile menu button*/}
             <DisclosureButton className="group relative inline-flex items-center justify-center rounded-full p-1 text-gray-400 bg-white hover:text-white outline-2 outline-offset-2 outline-solid outline-[var(--primary)]">
+              <span className="sr-only">Open main menu</span>
               <Bars3Icon
                 aria-hidden="true"
                 className="block size-6 group-data-open:hidden"

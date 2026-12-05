@@ -160,7 +160,7 @@ const PotholeMarker = ({ pothole }: PotholeMarkerProps) => {
 
           {/* Main marker */}
           <div
-            className={`w-4 h-4 rounded-full border-2 border-white shadow-lg cursor-pointer transition-all duration-200 hover:scale-110 hover:shadow-xl relative z-10 ${
+            className={`w-4 h-4 rounded-full border-2 border-white shadow-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black focus-visible:ring-2 focus-visible:ring-white transition-all duration-200 hover:scale-110 hover:shadow-xl relative z-10 ${
               isClicked ? 'scale-125 shadow-2xl' : ''
             } ${isModalOpen ? 'scale-110 ring-2 ring-white ring-opacity-60' : ''}`}
             style={{ backgroundColor: getMarkerColor(), pointerEvents: "auto" }}

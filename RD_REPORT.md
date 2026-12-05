@@ -63,7 +63,7 @@ The diagram groups use cases into public access, accounts, and reporting. Some a
 - **Actors and requirements:** Visitor or registered user. FR-02, FR-06; NFR-07, NFR-08, NFR-09.
 - **Trigger and preconditions:** Open `/map`. No account is required. Google Maps configuration and public API access are needed for the complete map.
 - **Main flow:** (1) Obtain location or use the fallback center. (2) Request `GET /api/potholes?limit=100`. (3) Validate the response and normalize IDs. (4) Render the latest reports as markers. (5) Select a marker to view coordinates, date, confidence, count, verification state, and photos. (6) Read public aggregate feedback through `GET /api/potholes/:id/confirmations`; display nonzero totals when available. (7) Open and navigate photos, then close the viewer or details.
-- **Alternatives and errors:** If the map is not configured, the page explains that it is unavailable. If location access is denied, the map uses its fallback center. An empty map has a different message from a failed or invalid response. On an error, the user can retry and previously loaded markers stay visible. Missing photos show a placeholder. Keyboard users can open markers, move through dialog controls, close with Escape, and return to the control they used.
+- **Alternatives and errors:** If the map is not configured, the page explains that it is unavailable. If location access is denied, the map uses its fallback center. An empty map has a different message from a failed or invalid response. On an error, the user can retry and previously loaded markers stay visible. Missing photos show a placeholder. Keyboard users can see which marker has focus, open markers, move through dialog controls, close with Escape, and return to the control they used.
 - **Postconditions:** Public information is displayed without a write. The list contains the latest 100 reports globally, rather than a viewport-bounds search.
 
 **UC-3 Confirm existing report**
@@ -365,12 +365,13 @@ sequenceDiagram
 
 | Component | Responsibility |
 | --- | --- |
-| `App.tsx`, `appLayout.tsx`, `navbar.tsx` | Define routes and the shared navigation/provider layout. |
+| `App.tsx`, `appLayout.tsx`, `navbar.tsx` | Define routes and the shared navigation/provider layout. Load page components when needed and provide an accessible name for the mobile menu. |
+| `vite.config.ts` | Configure the frontend build and separate React and Firebase code into their own chunks. |
 | `context/theme.tsx` and shared UI/styles | Apply light/dark themes and consistent desktop/mobile presentation. |
 | `homePage.tsx` | Display public transportation-agency and insurer resource cards. |
 | `mapPage.tsx`, `authHook.ts`, `compassMarker.tsx` | Request browser location/orientation, render Google Maps and the location arrow, and manage pothole requests and status. |
 | `services/potholeService.ts` | Fetch and validate recent/nearby reports and viewer-aware confirmation summaries; submit authenticated detections and votes. |
-| `potholeMarker.tsx`, `imageViewer.tsx` | Display markers, report details, community confirmation counts, the user's earlier answer, image thumbnails, and full-screen photo viewing. |
+| `potholeMarker.tsx`, `imageViewer.tsx` | Display keyboard-operable markers with visible focus, report details, community confirmation counts, the user's earlier answer, image thumbnails, and full-screen photo viewing. |
 | `adminPage.tsx`, `services/adminService.ts` | Provide the administrator review queue, report evidence, and verify/reject actions. |
 | `mapNavigation.tsx`, `locationDrawer.tsx`, `direction.tsx` | Search/select addresses, render route alternatives, manage driving mode and nearby warning queries, and handle service failures. |
 | `potholeToast.tsx`, `geoUtils.ts` | Display nearby warnings and calculate distance/bearing for warning candidates. |
