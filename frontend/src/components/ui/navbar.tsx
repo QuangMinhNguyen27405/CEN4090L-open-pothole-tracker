@@ -131,7 +131,10 @@ const MobileNavbar = () => {
   return (
     <Disclosure
       as="nav"
-      className="fixed w-full bg-transparent after:pointer-events-none after:absolute after:inset-x-0 z-10">
+      // Over the map the bar floats on the map; elsewhere it needs its own space and background so page content does not slide under it.
+      className={location.pathname === "/map"
+        ? "fixed w-full bg-transparent after:pointer-events-none after:absolute after:inset-x-0 z-10"
+        : "sticky top-0 z-10 w-full border-b border-border bg-background/95 backdrop-blur"}>
       <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8">
         <div className="relative flex h-16 items-center justify-between">
           <div className="absolute inset-y-0 left-1 flex items-center sm:hidden">
