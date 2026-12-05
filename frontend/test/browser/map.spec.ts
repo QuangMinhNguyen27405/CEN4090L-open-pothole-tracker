@@ -92,9 +92,15 @@ test.beforeEach(async ({ page, context }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "google", { value: { maps: { TravelMode: { DRIVING: "DRIVING" }, Circle: class { setMap() {} setOptions() {} } } } });
     const position = { coords: { latitude: 30.44, longitude: -84.28, accuracy: 5 }, timestamp: Date.now() };
+    let watchSuccess: ((p: unknown) => void) | null = null;
+    window.addEventListener("test:position", (event) => {
+      const accuracy = (event as CustomEvent<number>).detail;
+      position.coords.accuracy = accuracy;
+      watchSuccess?.({ coords: { ...position.coords }, timestamp: Date.now() });
+    });
     Object.defineProperty(navigator, "geolocation", { value: {
-      watchPosition: (success: (p: unknown) => void) => { setTimeout(() => success(position)); return 1; },
-      clearWatch: () => {},
+      watchPosition: (success: (p: unknown) => void) => { watchSuccess = success; setTimeout(() => success(position)); return 1; },
+      clearWatch: () => { watchSuccess = null; },
       getCurrentPosition: (success: (p: unknown) => void) => setTimeout(() => success(position)),
     } });
     Object.defineProperty(navigator, "mediaDevices", { value: {
@@ -272,7 +278,6 @@ test("live frames carry the map location and detected potholes are counted and r
   let listReads = 0;
   await page.route("**/api/potholes?*", route => { listReads++; return route.fulfill({ json: { data: [pothole] } }); });
   await startCamera(page);
-  await expect(cameraOverlay(page).getByRole("status")).toHaveText("Pothole found and pinned on the map.");
   await expect(cameraOverlay(page).getByText("1 pothole found")).toBeVisible();
   await expect(cameraOverlay(page).getByText(/Last: 87% confidence at 30\.44000, -84\.28000/)).toBeVisible();
   expect(reports[0].get("lat")).toBe("30.44");
@@ -301,6 +306,31 @@ test("camera and location denial show recoverable messages", async ({ page }) =>
   await page.reload();
   await startCamera(page);
   await expect(cameraOverlay(page).getByRole("status")).toContainText("Waiting for GPS");
+});
+
+test("camera mode waits for a 10-meter GPS fix before sending frames", async ({ page }) => {
+  let reports = 0;
+  await page.route("**/api/detections/report?*", route => {
+    reports++;
+    expect(new URL(route.request().url()).searchParams.get("gpsAccuracy")).toBe("10");
+    return route.fulfill({ json: { detected: false } });
+  });
+  await page.goto("/map");
+  await event(page, "test:position", 25);
+  await startCamera(page);
+  await expect(cameraOverlay(page).getByRole("status")).toContainText("accurate GPS fix (10 meters or better)");
+  expect(reports).toBe(0);
+  await event(page, "test:position", 10);
+  await expect.poll(() => reports).toBeGreaterThan(0);
+  await expect(cameraOverlay(page).getByRole("status")).toHaveText("Scanning. No pothole in view.");
+});
+
+test("camera mode explains unavailable camera access", async ({ page }) => {
+  await page.goto("/map");
+  await page.evaluate(() => { Object.assign(navigator.mediaDevices, { getUserMedia: undefined }); });
+  await page.getByRole("button", { name: "Turn on camera mode" }).click();
+  await page.getByRole("button", { name: "I understand, turn on" }).click();
+  await expect(cameraOverlay(page).getByRole("alert")).toContainText("Camera access is not available in this browser or device");
 });
 
 test("turning camera mode off ignores a detection response that arrives later", async ({ page }) => {

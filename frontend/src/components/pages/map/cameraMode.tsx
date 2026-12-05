@@ -8,6 +8,8 @@ import { logger } from "@/utils/logger";
 
 // The backend resizes to 640x480 before inference, so larger frames only cost upload time.
 const MAX_FRAME_DIMENSION = 640;
+// The backend merges reports within 10 meters, so wait for a fix at least this precise.
+const MAX_GPS_ACCURACY_METERS = 10;
 
 type Detection = Point & { confidence: number; at: number };
 export type Fix = Point & { accuracy: number };
@@ -45,8 +47,12 @@ export default function CameraMode({ location, onStop, onSaved }: { location: Fi
   useEffect(() => {
     let active = true;
     let stream: MediaStream | null = null;
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    if (!window.isSecureContext) {
       setFatalError("The camera needs a secure connection. Open the app over HTTPS or on localhost.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setFatalError("Camera access is not available in this browser or device.");
       return;
     }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
@@ -82,6 +88,11 @@ export default function CameraMode({ location, onStop, onSaved }: { location: Fi
       const video = videoRef.current;
       const here = fix.current;
       if (!here) setStatus("Waiting for GPS. Allow location access to pin potholes.");
+      else if (!Number.isFinite(here.lat) || here.lat < -90 || here.lat > 90 ||
+        !Number.isFinite(here.lng) || here.lng < -180 || here.lng > 180 ||
+        !Number.isFinite(here.accuracy) || here.accuracy < 0 || here.accuracy > MAX_GPS_ACCURACY_METERS) {
+        setStatus("Waiting for an accurate GPS fix (10 meters or better). Move to an open area.");
+      }
       else if (isRepeatOfLastSaved(lastSaved.current, here, started)) setStatus("Pothole just saved here. Keep moving.");
       else if (video?.videoWidth) {
         const image = await grabFrame(video, canvas);
