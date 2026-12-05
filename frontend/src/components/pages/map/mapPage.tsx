@@ -10,6 +10,7 @@ import { useCompass } from "./authHook";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import CameraMode from "./cameraMode";
+import NoticeToast from "@/components/ui/noticeToast";
 import CameraSafetyDialog, { CAMERA_SAFETY_KEY } from "./cameraSafetyDialog";
 import { Camera, CameraOff, Compass } from "lucide-react";
 import MapNavigation from "./mapNavigation";
@@ -249,9 +250,9 @@ export default function MapPage() {
             </Button>
           ) : !isAuthLoading ? <SignInToReport /> : null} />
         <div className="fixed bottom-24 left-4 right-24 z-20 flex max-h-[60vh] flex-col gap-3 overflow-y-auto sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-sm">
+        <NoticeToast message={compassError} />
         <CameraSafetyDialog open={showCameraSafety} onCancel={() => setShowCameraSafety(false)} onAccept={acceptCameraSafety} />
         {cameraOn && user && <CameraMode location={hasLocation && userLocation ? { ...userLocation, accuracy: locationAccuracy } : null} onStop={() => setCameraOn(false)} onSaved={() => setReload((value) => value + 1)} />}
-        {compassError && <p role="status" className="rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-lg">{compassError}</p>}
         {updatesDisconnected && (
           <div role="status" className="rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-lg">
             Live updates are temporarily unavailable. Refresh to check for new reports.
