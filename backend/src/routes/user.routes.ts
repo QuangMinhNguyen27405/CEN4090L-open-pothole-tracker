@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   ChangePasswordSchema,
+  DeleteMeSchema,
   UpdateMeSchema,
   UpdateUserSchema,
   UserController,
@@ -22,6 +23,8 @@ userRouter.put(
   UserController.changePassword,
 );
 userRouter.get("/me/stats", authenticate, UserController.getMyStats);
+userRouter.get("/me/export", authenticate, UserController.exportMe);
+userRouter.delete("/me", authenticate, validate({ body: DeleteMeSchema }), sensitiveAccountLimit, UserController.deleteMe);
 
 userRouter.get("/:id", validate({ params: idParams }), UserController.getUser);
 userRouter.put(

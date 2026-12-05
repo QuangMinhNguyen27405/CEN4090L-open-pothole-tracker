@@ -1,3 +1,4 @@
+import axios from "axios";
 import { request } from "@/utils/api";
 import zod from "zod";
 
@@ -77,6 +78,24 @@ export const userService = {
       data: payload,
       schema: SuccessMessageSchema,
     });
+  },
+
+  async deleteAccount(confirmation: { password?: string; confirmEmail?: string }): Promise<void> {
+    await request({
+      url: "/users/me",
+      method: "DELETE",
+      data: confirmation,
+      schema: SuccessMessageSchema,
+    });
+  },
+
+  async exportData(): Promise<Blob> {
+    const response = await axios.get(`${import.meta.env.VITE_API_URL || ""}/api/users/me/export`, {
+      withCredentials: true,
+      responseType: "blob",
+      timeout: 30000,
+    });
+    return response.data as Blob;
   },
 
   async getStats(): Promise<UserStats> {

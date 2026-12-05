@@ -34,6 +34,11 @@ export const ChangePasswordSchema = z.object({
   newPassword: NewPassword,
 });
 
+export const DeleteMeSchema = z.object({
+  password: z.string().max(200).optional(),
+  confirmEmail: z.string().max(254).optional(),
+});
+
 export const toUserResponse = (user: User) => ({
   id: String(user.id),
   email: user.email,
@@ -113,6 +118,47 @@ export const UserController = {
     res
       .cookie(ACCESS_TOKEN_COOKIE, signAccessToken(user.id, tokenVersion), accessTokenCookieOptions)
       .json({ message: "Password changed. Other devices have been signed out.", data: {} });
+  },
+
+  async deleteMe(req: Request, res: Response) {
+    const { password, confirmEmail } = req.body as z.infer<typeof DeleteMeSchema>;
+    const account = await UserModel.findByIdWithPassword(req.user!.id);
+    if (!account) {
+      res.status(404).json({ message: "User not found" });
+      return;
+    }
+    const confirmed = account.passwordHash
+      ? Boolean(password) && (await bcrypt.compare(password!, account.passwordHash))
+      : confirmEmail?.trim().toLowerCase() === account.email.toLowerCase();
+    if (!confirmed) {
+      res.status(400).json({
+        message: account.passwordHash
+          ? "Enter your current password to delete your account"
+          : "Type your account email to confirm deletion",
+      });
+      return;
+    }
+
+    const result = await UserModel.deleteAccount(account.id);
+    if (result === "last-admin") {
+      res.status(409).json({ message: "You are the only admin. Make another user an admin before deleting your account." });
+      return;
+    }
+    if (result === "missing") {
+      res.status(404).json({ message: "User not found" });
+      return;
+    }
+    res
+      .clearCookie(ACCESS_TOKEN_COOKIE, accessTokenCookieOptions)
+      .json({ message: "Your account and personal data were deleted.", data: {} });
+  },
+
+  async exportMe(req: Request, res: Response) {
+    const data = await UserModel.exportData(req.user!.id);
+    res
+      .set("Content-Disposition", 'attachment; filename="openpotholemap-data.json"')
+      .set("Cache-Control", "no-store")
+      .json(data);
   },
 
   async getMyStats(req: Request, res: Response) {

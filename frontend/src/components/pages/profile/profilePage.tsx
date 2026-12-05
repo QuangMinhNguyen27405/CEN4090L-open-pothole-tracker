@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   UserCircleIcon,
   EnvelopeIcon,
@@ -23,10 +23,12 @@ import {
 import { userService, type UserStats } from "@/services/userService";
 import { useQuery } from "@tanstack/react-query";
 import ChangePasswordDialog from "./changePasswordDialog";
+import PrivacyDialog from "./privacyDialog";
 
 const ProfilePage = () => {
   const { user, isLoading, logoutMutation, updateProfileMutation } = useAuth();
   const navigate = useNavigate();
+  const leavingAfterDeletion = useRef(false);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     username: user?.username || "",
@@ -43,7 +45,7 @@ const ProfilePage = () => {
   });
 
   useEffect(() => {
-    if (!isLoading && !user) {
+    if (!isLoading && !user && !leavingAfterDeletion.current) {
       navigate("/login");
     }
   }, [user, isLoading, navigate]);
@@ -284,9 +286,11 @@ const ProfilePage = () => {
             <Button variant="outline" className="w-full justify-start">
               Notification Preferences
             </Button>
-            <Button variant="outline" className="w-full justify-start">
-              Privacy Settings
-            </Button>
+            <PrivacyDialog email={user.email} isGoogleAccount={isGoogleAccount} onDeleted={() => {
+              leavingAfterDeletion.current = true;
+              navigate("/", { replace: true, state: { accountDeleted: true } });
+              logoutMutation.mutate();
+            }} />
             <div className="pt-4 border-t">
               <Button
                 variant="destructive"

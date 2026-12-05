@@ -120,6 +120,74 @@ export const UserModel = {
     return rowCount === 1;
   },
 
+  // Reports, detections, and reviews keep their data with the user link set to NULL by the foreign keys.
+  deleteAccount: async (id: number): Promise<"deleted" | "last-admin" | "missing"> => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      // Locking the admin rows serializes concurrent deletions so two admins cannot both remove themselves.
+      const { rows } = await client.query<{ id: number; role: Role }>(
+        `SELECT id, role FROM users WHERE role = 'admin' OR id = $1 FOR UPDATE`,
+        [id]
+      );
+      const target = rows.find((row) => row.id === id);
+      if (!target) {
+        await client.query("ROLLBACK");
+        return "missing";
+      }
+      if (target.role === "admin" && rows.filter((row) => row.role === "admin").length === 1) {
+        await client.query("ROLLBACK");
+        return "last-admin";
+      }
+      await client.query(`DELETE FROM users WHERE id = $1`, [id]);
+      await client.query("COMMIT");
+      return "deleted";
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+
+  exportData: async (id: number) => {
+    const [profile, potholes, detections, confirmations] = await Promise.all([
+      pool.query(
+        `SELECT email, username, role, avatar_url AS "avatarUrl",
+           CASE WHEN firebase_uid IS NULL THEN 'email' ELSE 'google' END AS "signInMethod",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+         FROM users WHERE id = $1`,
+        [id]
+      ),
+      pool.query(
+        `SELECT id, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
+           confidence, detection_count AS "detectionCount", review_status AS "reviewStatus",
+           created_at AS "createdAt"
+         FROM potholes WHERE reported_by = $1 ORDER BY id`,
+        [id]
+      ),
+      pool.query(
+        `SELECT id, pothole_id AS "potholeId", ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
+           confidence, gps_accuracy AS "gpsAccuracy", captured_at AS "capturedAt",
+           CASE WHEN image_path IS NULL THEN NULL ELSE '/api/uploads/' || image_path END AS "imageUrl"
+         FROM detections WHERE user_id = $1 ORDER BY id`,
+        [id]
+      ),
+      pool.query(
+        `SELECT pothole_id AS "potholeId", still_there AS "stillThere", created_at AS "createdAt"
+         FROM confirmations WHERE user_id = $1 ORDER BY created_at`,
+        [id]
+      ),
+    ]);
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: profile.rows[0] ?? null,
+      potholesReported: potholes.rows,
+      detections: detections.rows,
+      confirmations: confirmations.rows,
+    };
+  },
+
   getStats: async (
     id: number
   ): Promise<{ potholesDetected: number; totalDetections: number; confirmations: number }> => {
