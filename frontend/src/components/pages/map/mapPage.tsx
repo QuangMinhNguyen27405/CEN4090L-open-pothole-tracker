@@ -140,8 +140,9 @@ export default function MapPage() {
       return;
     }
     let connectedBefore = false;
+    // In production the stream bypasses the Vercel proxy, which would cut it every two minutes.
     const events = new EventSource(
-      `${import.meta.env.VITE_API_URL || ""}/api/events`,
+      import.meta.env.VITE_EVENTS_URL || `${import.meta.env.VITE_API_URL || ""}/api/events`,
     );
     events.onopen = () => {
       setUpdatesDisconnected(false);

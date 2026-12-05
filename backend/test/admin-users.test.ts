@@ -103,3 +103,9 @@ test("returns the role change audit log", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { data: [entry] });
 });
+
+test("role changes are rate limited per admin", async () => {
+  mock.method(UserAdminModel, "changeRole", async () => ({ outcome: "unchanged" as const, user: listed }));
+  for (let i = 0; i < 20; i++) assert.equal((await setRole(String(USER_ID), ADMIN_ID, "user")).status, 200);
+  assert.equal((await setRole(String(USER_ID), ADMIN_ID, "user")).status, 429);
+});
