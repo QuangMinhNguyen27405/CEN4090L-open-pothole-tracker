@@ -1,5 +1,4 @@
 .venv/
 datasets/
-*.pt
 *.onnx
 __pycache__/
