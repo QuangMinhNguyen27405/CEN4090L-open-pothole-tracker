@@ -210,6 +210,7 @@ export const DetectionController = {
     publishPotholeUpdate();
     res.status(201).json({
       detected: true,
+      confidence: prediction.confidence,
       ...saved,
       image_url: imageUrl,
       predictions: result.predictions,

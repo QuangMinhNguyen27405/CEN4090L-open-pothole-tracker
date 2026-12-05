@@ -30,6 +30,7 @@ after(() => server.close());
 type ReportResponse = {
   detected?: boolean;
   id?: number;
+  confidence?: number;
   pothole?: { confidence?: number };
   image_url?: string;
 };
@@ -139,6 +140,7 @@ test("persists and attaches an image for a qualifying pothole prediction", async
   assert.equal(status, 201, JSON.stringify(body));
   assert.equal(body.detected, true);
   assert.equal(body.id, detectionId);
+  assert.equal(body.confidence, 0.8);
   assert.ok(body.pothole);
   assert.equal(body.pothole.confidence, 0.8);
   assert.equal(body.image_url, `/api/uploads/detection-${detectionId}.jpg`);
