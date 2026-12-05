@@ -181,7 +181,7 @@ export default function MapPage() {
           colorScheme={theme === "dark" ? "DARK" : "LIGHT"}
           onClick={selectPoint}
         >
-          <CompassMarker position={userLocation} heading={heading} />
+          {hasLocation && <CompassMarker position={userLocation} heading={travelHeading ?? (hasHeading ? heading : null)} accuracy={locationAccuracy} />}
           {pin && <DroppedPinMarker pin={pin} />}
           {potholes.map((pothole) => (
             <PotholeMarker key={pothole._id} pothole={pothole} />
