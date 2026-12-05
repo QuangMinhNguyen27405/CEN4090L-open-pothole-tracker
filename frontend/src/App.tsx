@@ -10,6 +10,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AppLayout from "@/components/ui/appLayout";
 import MapPage from "@/components/pages/map/mapPage";
 import AdminPage from "@/components/pages/admin/adminPage";
+import PrivacyPage from "@/components/pages/legal/privacyPage";
+import TermsPage from "@/components/pages/legal/termsPage";
 
 const queryClient = new QueryClient();
 
@@ -27,6 +29,8 @@ export const App = () => {
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/map" element={<MapPage />} />
                 <Route path="/admin" element={<AdminPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/terms" element={<TermsPage />} />
               </Route>
             </Routes>
           </AuthProvider>

@@ -62,10 +62,11 @@ export const UserModel = {
     passwordHash?: string | null;
     firebaseUid?: string | null;
     avatarUrl?: string | null;
+    termsVersion: string;
   }): Promise<User> => {
     const { rows } = await pool.query<User>(
-      `INSERT INTO users (email, username, password_hash, firebase_uid, avatar_url)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO users (email, username, password_hash, firebase_uid, avatar_url, terms_version, terms_accepted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now())
        RETURNING ${USER_COLUMNS}`,
       [
         data.email,
@@ -73,6 +74,7 @@ export const UserModel = {
         data.passwordHash ?? null,
         data.firebaseUid ?? null,
         data.avatarUrl ?? null,
+        data.termsVersion,
       ]
     );
     return rows[0]!;
@@ -155,6 +157,7 @@ export const UserModel = {
       pool.query(
         `SELECT email, username, role, avatar_url AS "avatarUrl",
            CASE WHEN firebase_uid IS NULL THEN 'email' ELSE 'google' END AS "signInMethod",
+           terms_version AS "termsVersion", terms_accepted_at AS "termsAcceptedAt",
            created_at AS "createdAt", updated_at AS "updatedAt"
          FROM users WHERE id = $1`,
         [id]

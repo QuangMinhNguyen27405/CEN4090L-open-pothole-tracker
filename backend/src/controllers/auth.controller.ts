@@ -12,10 +12,14 @@ import { UserModel, type User } from "../models/user.model.ts";
 import { Email, NewPassword } from "../validation/account.ts";
 import { toUserResponse } from "./user.controller.ts";
 
+// Bump when the Terms of Use or Privacy Policy change materially, so acceptance can be traced to a version.
+export const TERMS_VERSION = "2026-12-04";
+
 export const SignupSchema = z.object({
   email: Email,
   username: z.string().trim().min(2).max(100),
   password: NewPassword,
+  acceptedTerms: z.literal(true, { error: "You must accept the Terms of Use and Privacy Policy" }),
 });
 
 export const LoginSchema = z.object({
@@ -52,6 +56,7 @@ export const AuthController = {
         email,
         username,
         passwordHash: await bcrypt.hash(password, 10),
+        termsVersion: TERMS_VERSION,
       });
       res.status(201).json({ message: "User created successfully", data: toUserResponse(user) });
     } catch (err) {
@@ -119,6 +124,8 @@ export const AuthController = {
         username: name ?? email.split("@")[0]!,
         firebaseUid: uid,
         avatarUrl: picture ?? null,
+        // The Google button states that continuing accepts the Terms and Privacy Policy.
+        termsVersion: TERMS_VERSION,
       });
     } else if (!user.firebaseUid) {
       res.status(401).json({ message: "Please login with email and password" });

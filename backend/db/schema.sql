@@ -12,6 +12,8 @@ CREATE TABLE users (
   token_version integer NOT NULL DEFAULT 0,
   notify_report_reviewed boolean NOT NULL DEFAULT true,
   notify_report_confirmed boolean NOT NULL DEFAULT true,
+  terms_version text,
+  terms_accepted_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

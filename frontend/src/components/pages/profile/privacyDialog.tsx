@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -61,7 +62,7 @@ export default function PrivacyDialog({ email, isGoogleAccount, onDeleted }: { e
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Privacy settings</DialogTitle>
-          <DialogDescription>Download a copy of your data or delete your account.</DialogDescription>
+          <DialogDescription>Download a copy of your data or delete your account. See the <Link to="/privacy" className="underline">Privacy Policy</Link> for how we handle your data.</DialogDescription>
         </DialogHeader>
 
         <section aria-labelledby="export-heading" className="space-y-2">

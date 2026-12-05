@@ -10,6 +10,7 @@ import { useCompass } from "./authHook";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import CameraMode from "./cameraMode";
+import CameraSafetyDialog, { CAMERA_SAFETY_KEY } from "./cameraSafetyDialog";
 import { Camera, CameraOff, Compass } from "lucide-react";
 import MapNavigation from "./mapNavigation";
 import { DroppedPinCard, DroppedPinMarker, type DroppedPin } from "./droppedPin";
@@ -48,6 +49,17 @@ export default function MapPage() {
   const [updatesDisconnected, setUpdatesDisconnected] = useState(false);
   const pendingUpdate = useRef(false);
   const [cameraOn, setCameraOn] = useState(false);
+  const [showCameraSafety, setShowCameraSafety] = useState(false);
+  const toggleCamera = () => {
+    if (cameraOn) setCameraOn(false);
+    else if (localStorage.getItem(CAMERA_SAFETY_KEY)) setCameraOn(true);
+    else setShowCameraSafety(true);
+  };
+  const acceptCameraSafety = () => {
+    localStorage.setItem(CAMERA_SAFETY_KEY, "1");
+    setShowCameraSafety(false);
+    setCameraOn(true);
+  };
   const [pin, setPin] = useState<DroppedPin | null>(null);
   const [routeTo, setRouteTo] = useState<Place | null>(null);
   const places = useMapsLibrary("places");
@@ -209,12 +221,13 @@ export default function MapPage() {
               <TooltipContent side="left">Enable compass so the map arrow points where your device faces</TooltipContent>
             </Tooltip>
         )} cameraControl={user ? (
-            <Button aria-label={cameraOn ? "Turn off camera mode" : "Turn on camera mode"} aria-pressed={cameraOn} onClick={() => setCameraOn((on) => !on)} size="lg"
+            <Button aria-label={cameraOn ? "Turn off camera mode" : "Turn on camera mode"} aria-pressed={cameraOn} onClick={toggleCamera} size="lg"
               className={`w-14 h-14 rounded-full shadow-lg ${cameraOn ? "bg-red-500 hover:bg-red-600 text-white" : ""}`}>
               {cameraOn ? <CameraOff className="h-6 w-6" /> : <Camera className="h-6 w-6" />}
             </Button>
           ) : !isAuthLoading ? <SignInToReport /> : null} />
         <div className="fixed bottom-24 left-4 right-24 z-20 flex max-h-[60vh] flex-col gap-3 overflow-y-auto sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-sm">
+        <CameraSafetyDialog open={showCameraSafety} onCancel={() => setShowCameraSafety(false)} onAccept={acceptCameraSafety} />
         {cameraOn && user && <CameraMode location={hasLocation && userLocation ? { ...userLocation, accuracy: locationAccuracy } : null} onStop={() => setCameraOn(false)} onSaved={() => setReload((value) => value + 1)} />}
         {compassError && <p role="status" className="rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-lg">{compassError}</p>}
         {updatesDisconnected && (

@@ -31,7 +31,7 @@ export default function LocationDrawer({ open, onOpenChange, location, origin, d
             <p className={`text-xs ${i === selectedRoute ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{[route.duration, route.distance].filter(Boolean).join(" · ")}</p>
           </button>)}</div>
         </ScrollArea>}
-        {!driving && <div className="mt-4"><Button disabled={!routes?.[selectedRoute]} className="w-full bg-blue-500 hover:bg-blue-600 text-white" onClick={() => { onStart(); onOpenChange(false); }}>Start Driving</Button></div>}
+        {!driving && <div className="mt-4 space-y-2"><p className="text-xs text-muted-foreground">Set up your route before you drive. Keep your eyes on the road; pothole alerts may be incomplete.</p><Button disabled={!routes?.[selectedRoute]} className="w-full bg-blue-500 hover:bg-blue-600 text-white" onClick={() => { onStart(); onOpenChange(false); }}>Start Driving</Button></div>}
       </div>
     </DrawerContent>
   </Drawer>;

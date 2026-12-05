@@ -71,7 +71,7 @@ type AuthContextType = {
   signupMutation: UseMutationResult<
     { data: User },
     Error,
-    { email: string; password: string; username: string },
+    { email: string; password: string; username: string; acceptedTerms: boolean },
     unknown
   >;
   updateProfileMutation: UseMutationResult<
@@ -148,15 +148,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       email,
       password,
       username,
+      acceptedTerms,
     }: {
       email: string;
       password: string;
       username: string;
+      acceptedTerms: boolean;
     }) =>
       request({
         method: "POST",
         url: "/auth/signup",
-        data: { email, password, username },
+        data: { email, password, username, acceptedTerms },
         schema: SignUpResponseSchema,
       }),
   });

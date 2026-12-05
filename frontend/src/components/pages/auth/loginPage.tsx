@@ -58,8 +58,6 @@ export const LoginWithGoogle = () => {
   const { user, googleLoginMutation } = useAuth();
   const { isPending, error } = googleLoginMutation;
 
-  console.log(error);
-
   const navigate = useNavigate();
 
   // Navigate to home on successful login
@@ -108,6 +106,11 @@ export const LoginWithGoogle = () => {
         </svg>
         Continue with Google
       </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        By continuing with Google, you confirm you are at least 13 and agree to the{" "}
+        <Link to="/terms" className="underline">Terms of Use</Link> and{" "}
+        <Link to="/privacy" className="underline">Privacy Policy</Link>.
+      </p>
     </>
   );
 };
