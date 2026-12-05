@@ -171,9 +171,14 @@ export default function MapPage() {
           </div>
         )}
         <MapNavigation location={hasLocation ? userLocation : null} heading={travelHeading ?? (hasHeading ? heading : null)} compassControl={needsPermission && (
-            <Button aria-label="Enable compass" disabled={compassLoading} onClick={requestPermission} size="lg" className="w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 text-white shadow-lg">
-              <Compass className="w-6 h-6" stroke="currentColor" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button aria-label="Enable compass" disabled={compassLoading} onClick={requestPermission} size="lg" className="w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 text-white shadow-lg">
+                  <Compass className="w-6 h-6" stroke="currentColor" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left">Enable compass so the map arrow points where your device faces</TooltipContent>
+            </Tooltip>
         )} cameraControl={user ? (
             <Button aria-label={cameraOn ? "Turn off camera mode" : "Turn on camera mode"} aria-pressed={cameraOn} onClick={() => setCameraOn((on) => !on)} size="lg"
               className={`w-14 h-14 rounded-full shadow-lg ${cameraOn ? "bg-red-500 hover:bg-red-600 text-white" : ""}`}>

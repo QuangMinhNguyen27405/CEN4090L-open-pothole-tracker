@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+const NO_READING_TIMEOUT_MS = 3000;
 
 export function useCompass() {
   const [heading, setHeading] = useState<number>(0);
@@ -7,6 +9,7 @@ export function useCompass() {
   const [loading, setLoading] = useState<boolean>(false);
   const [permissionGranted, setPermissionGranted] = useState(false);
   const [permissionError, setPermissionError] = useState("");
+  const gotReading = useRef(false);
 
   useEffect(() => {
     const handleOrientation = (
@@ -20,7 +23,7 @@ export function useCompass() {
         compassdir = event.alpha;
       }
 
-      if (compassdir !== null && Number.isFinite(compassdir)) { setHeading(compassdir); setHasHeading(true); }
+      if (compassdir !== null && Number.isFinite(compassdir)) { gotReading.current = true; setHeading(compassdir); setHasHeading(true); }
     };
 
     if (typeof DeviceOrientationEvent === "undefined") return;
@@ -40,6 +43,15 @@ export function useCompass() {
     return () => {
       window.removeEventListener("deviceorientation", handleOrientation, true);
     };
+  }, [permissionGranted]);
+
+  // The button hides once permission is granted, so without this a sensorless device shows no response at all.
+  useEffect(() => {
+    if (!permissionGranted) return;
+    const timer = window.setTimeout(() => {
+      if (!gotReading.current) setPermissionError("This device did not report a compass heading. The map arrow will follow your travel direction instead.");
+    }, NO_READING_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
   }, [permissionGranted]);
 
   const requestPermission = async () => {
