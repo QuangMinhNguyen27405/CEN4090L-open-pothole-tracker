@@ -91,14 +91,14 @@ const ProfilePage = () => {
 
   if (isLoading || !user) {
     return (
-      <main className="flex items-center justify-center min-h-screen bg-background px-4 py-20">
+      <main className="flex flex-1 items-center justify-center bg-background px-4 py-20">
         <div className="text-muted-foreground">Loading...</div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-6 sm:py-20">
+    <main className="flex-1 bg-background px-4 py-6 sm:py-20">
       <div className="mx-auto max-w-2xl space-y-6">
         {/* Profile Header Card */}
         <Card className="w-full">

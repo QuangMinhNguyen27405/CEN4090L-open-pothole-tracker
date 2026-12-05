@@ -151,7 +151,7 @@ export default function MapPage() {
 
   if (!apiKey) {
     return (
-      <main className="h-screen flex items-center justify-center">
+      <main className="flex flex-1 items-center justify-center">
         <p className="text-lg text-muted-foreground">The map is currently unavailable. Please try again later.</p>
       </main>
     );
@@ -159,7 +159,7 @@ export default function MapPage() {
 
   if (!userLocation) {
     return (
-      <div className="h-screen flex items-center justify-center">
+      <div className="flex flex-1 items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-lg text-muted-foreground">Getting your location...</p>
@@ -171,7 +171,7 @@ export default function MapPage() {
 
   return (
     <TooltipProvider>
-      <main className="h-screen">
+      <main className="relative min-h-0 flex-1">
         <GoogleMap
           mapId={import.meta.env.VITE_GOOGLE_MAPS_ID || undefined}
           defaultCenter={userLocation}

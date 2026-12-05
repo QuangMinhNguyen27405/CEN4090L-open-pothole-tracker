@@ -236,7 +236,7 @@ const AdminPage = () => {
 
   if (isLoading || !isAdmin) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-4 py-20">
+      <main className="flex flex-1 items-center justify-center px-4 py-20">
         <p role="status" className="text-muted-foreground">
           Loading...
         </p>
@@ -245,7 +245,7 @@ const AdminPage = () => {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-10">
       <h1 className="text-2xl font-semibold">Pothole reviews</h1>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section

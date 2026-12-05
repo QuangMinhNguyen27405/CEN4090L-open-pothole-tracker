@@ -10,8 +10,8 @@ const AppLayout = () => {
     <div
       className={
         isMapPage
-          ? "h-screen overflow-hidden bg-background"
-          : "min-h-screen bg-background"
+          ? "flex h-dvh flex-col overflow-hidden bg-background"
+          : "flex min-h-dvh flex-col bg-background"
       }>
       <APIProvider
         apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}

@@ -60,7 +60,7 @@ export default function HomePage() {
   ];
 
   return (
-    <main className="h-screen overflow-y-auto">
+    <main className="flex-1">
       <div className="container mx-auto px-4 pt-20 pb-8">
         <h1 className="text-4xl font-bold text-center">
           Welcome to OpenPotholeMap
