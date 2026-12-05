@@ -57,6 +57,13 @@ def get_list(name, default):
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def to_path(value):
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = HERE / path
+    return path
+
+
 def check_no_args():
     if len(sys.argv) > 1:
         sys.exit(f"{Path(sys.argv[0]).name} doesn't take arguments anymore, put the settings in training/.env")
