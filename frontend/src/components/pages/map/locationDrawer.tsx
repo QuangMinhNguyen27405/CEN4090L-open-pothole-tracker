@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { searchAddresses, type AddressSuggestion } from "@/utils/addressSearch";
+import { logger } from "@/utils/logger";
 import type { Place } from "./direction";
 
 export default function LocationDrawer({ open, onOpenChange, location, origin, destination, setOrigin, setDestination, routes, selectedRoute, setSelectedRoute, driving, onStart, error, retry }: {
@@ -39,43 +41,45 @@ function PlacesAutocomplete({ label, place, setPlace, currentPosition }: {
   label: string; place: Place | null; setPlace: (place: Place | null) => void; currentPosition?: Place | null;
 }) {
   const places = useMapsLibrary("places");
-  const geocoding = useMapsLibrary("geocoding");
   const [input, setInput] = useState(place?.address || "");
-  const [suggestions, setSuggestions] = useState<google.maps.places.AutocompletePrediction[]>([]);
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [error, setError] = useState("");
   const version = useRef(0);
+  const sessionToken = useRef<google.maps.places.AutocompleteSessionToken | undefined>(undefined);
   useEffect(() => () => { version.current++; }, []);
   useEffect(() => {
     if (!input || input === place?.address) { setSuggestions([]); return; }
     if (!places) { setError("Address search is loading or unavailable."); return; }
     let active = true;
     const timer = window.setTimeout(() => {
-      try {
-        const service = new places.AutocompleteService();
-        service.getPlacePredictions({ input }, (results, status) => {
-          if (!active) return;
-          setSuggestions(results || []);
-          setError(status === "OK" ? "" : status === "ZERO_RESULTS" ? "No matching addresses." : "Address search is unavailable. Please try again.");
-        });
-      } catch {
+      sessionToken.current ??= new places.AutocompleteSessionToken();
+      searchAddresses(places, input, sessionToken.current).then((results) => {
+        if (!active) return;
+        setSuggestions(results);
+        setError(results.length ? "" : "No matching addresses.");
+      }).catch((searchError: unknown) => {
+        logger.error("Address search failed:", searchError);
         if (active) { setSuggestions([]); setError("Address search is unavailable. Please try again."); }
-      }
+      });
     }, 300);
     return () => { active = false; window.clearTimeout(timer); };
   }, [input, place, places]);
-  const select = async (prediction: google.maps.places.AutocompletePrediction) => {
+  const select = async (suggestion: AddressSuggestion) => {
     const request = ++version.current;
     setSuggestions([]);
-    if (!geocoding) { setError("Address lookup is unavailable. Please try again."); return; }
+    // A session ends when a place is fetched, so the next search starts a new billing session.
+    sessionToken.current = undefined;
     try {
-      const response = await new geocoding.Geocoder().geocode({ placeId: prediction.place_id });
+      const point = await suggestion.resolve();
       if (request !== version.current) return;
-      const point = response.results[0]?.geometry.location;
       if (!point) throw new Error("No location");
-      setInput(prediction.description);
-      setPlace({ lat: point.lat(), lng: point.lng(), address: prediction.description });
+      setInput(suggestion.text);
+      setPlace({ ...point, address: suggestion.text });
       setError("");
-    } catch { if (request === version.current) setError("Could not find that address. Please try again."); }
+    } catch (lookupError) {
+      logger.error("Address lookup failed:", lookupError);
+      if (request === version.current) setError("Could not find that address. Please try again.");
+    }
   };
   return <div className="items-center justify-center text-foreground bg-background">
     <p className="block pl-2 text-sm font-medium text-foreground">{label}</p>
@@ -87,7 +91,7 @@ function PlacesAutocomplete({ label, place, setPlace, currentPosition }: {
         {currentPosition && !place && <CommandItem onSelect={() => {
           version.current++; setInput("Current Location"); setPlace({ ...currentPosition, address: "Current Location" }); setSuggestions([]); setError("");
         }}>Use current location</CommandItem>}
-        {suggestions.map((prediction) => <CommandItem key={prediction.place_id} value={prediction.description} onSelect={() => void select(prediction)}>{prediction.description}</CommandItem>)}
+        {suggestions.map((suggestion) => <CommandItem key={suggestion.id} value={suggestion.text} onSelect={() => void select(suggestion)}>{suggestion.text}</CommandItem>)}
       </CommandList>
     </Command></div>
     {error && <p role="status" className="text-sm text-destructive">{error}</p>}
