@@ -6,12 +6,12 @@ import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from "@/compone
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { searchAddresses, type AddressSuggestion } from "@/utils/addressSearch";
 import { logger } from "@/utils/logger";
-import type { Place } from "./direction";
+import type { Place, RouteOption } from "./direction";
 
 export default function LocationDrawer({ open, onOpenChange, location, origin, destination, setOrigin, setDestination, routes, selectedRoute, setSelectedRoute, driving, onStart, error, retry }: {
   open: boolean; onOpenChange: (open: boolean) => void; location: Place | null;
   origin: Place | null; destination: Place | null; setOrigin: (place: Place | null) => void; setDestination: (place: Place | null) => void;
-  routes: google.maps.DirectionsRoute[] | null; selectedRoute: number; setSelectedRoute: (index: number) => void;
+  routes: RouteOption[] | null; selectedRoute: number; setSelectedRoute: (index: number) => void;
   driving: boolean; onStart: () => void; error: string; retry: () => void;
 }) {
   return <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
@@ -27,8 +27,8 @@ export default function LocationDrawer({ open, onOpenChange, location, origin, d
           <div className="p-2 space-y-2">{routes.map((route, i) => <button key={i} type="button" aria-pressed={i === selectedRoute}
             className={`w-full text-left p-3 rounded-md cursor-pointer transition-colors ${i === selectedRoute ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/80"}`}
             onClick={() => setSelectedRoute(i)}>
-            <p className="text-sm font-medium">{route.summary || `Route ${i + 1}`}</p>
-            <p className="text-xs text-muted-foreground">{route.legs[0]?.distance?.text} • {route.legs[0]?.duration?.text}</p>
+            <p className="text-sm font-medium">{route.label}</p>
+            <p className={`text-xs ${i === selectedRoute ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{[route.duration, route.distance].filter(Boolean).join(" · ")}</p>
           </button>)}</div>
         </ScrollArea>}
         {!driving && <div className="mt-4"><Button disabled={!routes?.[selectedRoute]} className="w-full bg-blue-500 hover:bg-blue-600 text-white" onClick={() => { onStart(); onOpenChange(false); }}>Start Driving</Button></div>}

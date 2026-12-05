@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import PotholeToast from "@/components/ui/potholeToast";
 import { calculateDistance, isPotholeAhead } from "@/utils/geoUtils";
 import { potholeService } from "@/services/potholeService";
-import Direction, { type Place } from "./direction";
+import Direction, { type Place, type RouteOption } from "./direction";
 import LocationDrawer from "./locationDrawer";
 
 export default function MapNavigation({ location, heading, compassControl, cameraControl }: {
@@ -13,7 +13,7 @@ export default function MapNavigation({ location, heading, compassControl, camer
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<Place | null>(null);
   const [destination, setDestination] = useState<Place | null>(null);
-  const [routes, setRoutes] = useState<google.maps.DirectionsRoute[] | null>(null);
+  const [routes, setRoutes] = useState<RouteOption[] | null>(null);
   const [selectedRoute, setSelectedRoute] = useState(0);
   const [driving, setDriving] = useState(false);
   const [error, setError] = useState("");
@@ -23,7 +23,7 @@ export default function MapNavigation({ location, heading, compassControl, camer
   const lastWarning = useRef({ id: "", time: 0 });
   const current = useRef({ location, heading });
   current.current = { location, heading };
-  const receiveRoutes = useCallback((result: google.maps.DirectionsRoute[] | null) => {
+  const receiveRoutes = useCallback((result: RouteOption[] | null) => {
     setRoutes(result); setSelectedRoute(0);
   }, []);
   const changeOrigin = (place: Place | null) => { setOrigin(place); setRoutes(null); setDriving(false); };
