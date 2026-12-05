@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "test": "node --test \"test/*.test.ts\"",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.8",
@@ -40,6 +41,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.33.0",
+    "@playwright/test": "1.65.0",
     "@types/google.maps": "^3.58.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.10",
