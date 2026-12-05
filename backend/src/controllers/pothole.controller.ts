@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { notifyReporterSafely } from "../services/notification.service.ts";
 import { z } from "zod";
 import { pool, POTHOLE_COLUMNS } from "../db.ts";
 import {
@@ -84,7 +85,8 @@ export const PotholeController = {
         `INSERT INTO confirmations (pothole_id, user_id, still_there)
          VALUES ($1, $2, $3)
          ON CONFLICT (pothole_id, user_id)
-         DO UPDATE SET still_there = EXCLUDED.still_there, created_at = now()`,
+         DO UPDATE SET still_there = EXCLUDED.still_there, created_at = now()
+         RETURNING (xmax = 0) AS inserted`,
         [id, userId, stillThere],
       )
       .catch((err) => {
@@ -94,6 +96,17 @@ export const PotholeController = {
     if (!saved) {
       res.status(404).json({ error: "Pothole not found" });
       return;
+    }
+    // Only a person's first answer notifies; flipping it back and forth should not spam the reporter.
+    if (saved.rows[0]?.inserted) {
+      await notifyReporterSafely({
+        potholeId: id,
+        actorId: userId,
+        type: "report_confirmed",
+        message: stillThere
+          ? "Someone confirmed the pothole you reported is still there."
+          : "Someone reported that the pothole you reported may be fixed.",
+      });
     }
     const { rows } = await pool.query(
       `SELECT count(*) FILTER (WHERE still_there)::int AS still_there,

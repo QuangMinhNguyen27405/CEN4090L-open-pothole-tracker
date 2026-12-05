@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import NotificationBell from "@/components/ui/notificationBell";
 import {
   Disclosure,
   DisclosureButton,
@@ -90,6 +91,7 @@ export const Navbar = () => {
             </div>
           </div>
           <div className="flex flex-right inset-y-0 right-0 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+            <NotificationBell />
             <ThemeToggle />
             <ProfileDropdown />
           </div>
@@ -170,6 +172,7 @@ const MobileNavbar = () => {
             </div>
           </div>
           <div className="flex flex-right inset-y-0 right-0 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+            <NotificationBell />
             <ThemeToggle />
             <ProfileDropdown />
           </div>
@@ -244,11 +247,11 @@ const ProfileDropdown = () => {
               </Link>
             </MenuItem>
             <MenuItem>
-              <a
-                href="#"
+              <Link
+                to="/profile#settings"
                 className="block px-4 py-2 text-sm text-gray-300 data-focus:bg-white/5 data-focus:outline-hidden">
                 Settings
-              </a>
+              </Link>
             </MenuItem>
 
             <MenuItem>

@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import {
   UserCircleIcon,
@@ -24,11 +24,13 @@ import { userService, type UserStats } from "@/services/userService";
 import { useQuery } from "@tanstack/react-query";
 import ChangePasswordDialog from "./changePasswordDialog";
 import PrivacyDialog from "./privacyDialog";
+import NotificationPreferencesDialog from "./notificationPreferencesDialog";
 
 const ProfilePage = () => {
   const { user, isLoading, logoutMutation, updateProfileMutation } = useAuth();
   const navigate = useNavigate();
   const leavingAfterDeletion = useRef(false);
+  const { hash } = useLocation();
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     username: user?.username || "",
@@ -97,6 +99,11 @@ const ProfilePage = () => {
       },
     });
   };
+
+  useEffect(() => {
+    if (!user || !hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [user, hash]);
 
   if (isLoading || !user) {
     return (
@@ -277,15 +284,13 @@ const ProfilePage = () => {
         </Card>
 
         {/* Settings & Actions Card */}
-        <Card className="w-full">
+        <Card id="settings" className="w-full scroll-mt-4">
           <CardHeader>
             <CardTitle className="text-xl">Settings</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <ChangePasswordDialog isGoogleAccount={isGoogleAccount} />
-            <Button variant="outline" className="w-full justify-start">
-              Notification Preferences
-            </Button>
+            <NotificationPreferencesDialog />
             <PrivacyDialog email={user.email} isGoogleAccount={isGoogleAccount} onDeleted={() => {
               leavingAfterDeletion.current = true;
               navigate("/", { replace: true, state: { accountDeleted: true } });

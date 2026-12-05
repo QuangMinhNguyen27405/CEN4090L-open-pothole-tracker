@@ -7,6 +7,7 @@ import { errorHandler } from "../src/middleware/error.middleware.ts";
 import { signAccessToken } from "../src/middleware/auth.middleware.ts";
 import { ConfirmationModel, type Confirmation } from "../src/models/confirmation.model.ts";
 import { PotholeReviewModel } from "../src/models/pothole-review.model.ts";
+import { NotificationModel } from "../src/models/notification.model.ts";
 import { UserModel, type User } from "../src/models/user.model.ts";
 import { router } from "../src/routes/index.ts";
 import { subscribeToPotholeUpdates } from "../src/services/pothole-events.service.ts";
@@ -53,6 +54,7 @@ type ReviewedPothole = Awaited<ReturnType<typeof PotholeReviewModel.recordDecisi
 
 beforeEach(() => {
   mock.method(UserModel, "findById", async (id: number) => (users[id] as User) ?? null);
+  mock.method(NotificationModel, "notifyReporter", async () => undefined);
 });
 afterEach(() => mock.restoreAll());
 

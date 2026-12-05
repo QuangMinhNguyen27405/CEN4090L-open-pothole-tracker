@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { IdParams } from "../middleware/validate.middleware.ts";
 import { ConfirmationModel } from "../models/confirmation.model.ts";
 import { PotholeReviewModel } from "../models/pothole-review.model.ts";
+import { notifyReporterSafely } from "../services/notification.service.ts";
 import { publishPotholeUpdate } from "../services/pothole-events.service.ts";
 
 export const reviewQueueQuery = z.object({
@@ -54,6 +55,12 @@ export const AdminController = {
       return;
     }
     publishPotholeUpdate();
+    await notifyReporterSafely({
+      potholeId: req.params.id,
+      actorId: req.user!.id,
+      type: "report_reviewed",
+      message: `A moderator ${req.body.decision} your pothole report.`,
+    });
     res.json({ data: reviewed });
   },
 };

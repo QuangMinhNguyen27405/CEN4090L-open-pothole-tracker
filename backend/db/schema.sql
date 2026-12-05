@@ -10,6 +10,8 @@ CREATE TABLE users (
   avatar_url text,
   is_active boolean NOT NULL DEFAULT true,
   token_version integer NOT NULL DEFAULT 0,
+  notify_report_reviewed boolean NOT NULL DEFAULT true,
+  notify_report_confirmed boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -56,3 +58,15 @@ CREATE TABLE confirmations (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (pothole_id, user_id)
 );
+
+CREATE TABLE notifications (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  type text NOT NULL CHECK (type IN ('report_reviewed', 'report_confirmed')),
+  pothole_id integer REFERENCES potholes (id) ON DELETE CASCADE,
+  message text NOT NULL,
+  read_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
