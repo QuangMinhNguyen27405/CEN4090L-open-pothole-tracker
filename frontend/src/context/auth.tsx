@@ -24,6 +24,7 @@ const LoginResponseSchema = zod.object({
     email: zod.string(),
     role: zod.enum(["user", "admin"]).default("user"),
     avatarUrl: zod.string().optional(),
+    authProvider: zod.enum(["google", "email"]).optional(),
   }),
 });
 
@@ -48,6 +49,7 @@ type User = {
   username: string;
   role: "user" | "admin";
   avatarUrl?: string;
+  authProvider?: "google" | "email";
 };
 
 type AuthContextType = {

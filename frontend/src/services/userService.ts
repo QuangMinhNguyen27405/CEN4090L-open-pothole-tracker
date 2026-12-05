@@ -1,5 +1,4 @@
 import { request } from "@/utils/api";
-import { logger } from "@/utils/logger";
 import zod from "zod";
 
 const UserProfileSchema = zod.object({
@@ -9,6 +8,7 @@ const UserProfileSchema = zod.object({
     username: zod.string(),
     role: zod.enum(["user", "admin"]),
     avatarUrl: zod.string().optional(),
+    authProvider: zod.enum(["google", "email"]).optional(),
   }),
 });
 
@@ -30,6 +30,7 @@ export interface UserProfile {
   username: string;
   role: "user" | "admin";
   avatarUrl?: string;
+  authProvider?: "google" | "email";
 }
 
 export interface UserStats {
@@ -41,6 +42,7 @@ export interface UpdateProfilePayload {
   username?: string;
   email?: string;
   avatarUrl?: string;
+  currentPassword?: string;
 }
 
 export interface ChangePasswordPayload {
@@ -59,7 +61,6 @@ export const userService = {
   },
 
   async updateProfile(payload: UpdateProfilePayload): Promise<UserProfile> {
-    logger.log("Updating profile:", payload);
     return await request({
       url: "/users/me",
       method: "PUT",

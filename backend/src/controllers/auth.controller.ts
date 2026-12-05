@@ -9,18 +9,22 @@ import {
   signAccessToken,
 } from "../middleware/auth.middleware.ts";
 import { UserModel, type User } from "../models/user.model.ts";
+import { Email, NewPassword } from "../validation/account.ts";
 import { toUserResponse } from "./user.controller.ts";
 
 export const SignupSchema = z.object({
-  email: z.email(),
-  username: z.string().min(2).max(100),
-  password: z.string().min(6).max(100),
+  email: Email,
+  username: z.string().trim().min(2).max(100),
+  password: NewPassword,
 });
 
 export const LoginSchema = z.object({
-  email: z.email(),
-  password: z.string().min(1),
+  email: Email,
+  password: z.string().min(1).max(200),
 });
+
+// Comparing against a real hash when no account matches keeps response times from revealing which emails exist.
+const UNKNOWN_ACCOUNT_HASH = bcrypt.hashSync("unknown-account-placeholder", 10);
 
 export const GoogleLoginSchema = z.object({
   token: z.string(),
@@ -30,7 +34,7 @@ const UNIQUE_VIOLATION = "23505";
 
 const sendLoggedIn = (res: Response, user: User, message: string) => {
   res
-    .cookie(ACCESS_TOKEN_COOKIE, signAccessToken(user.id), accessTokenCookieOptions)
+    .cookie(ACCESS_TOKEN_COOKIE, signAccessToken(user.id, user.tokenVersion), accessTokenCookieOptions)
     .json({ message, data: toUserResponse(user) });
 };
 
@@ -64,6 +68,7 @@ export const AuthController = {
 
     const user = await UserModel.findByEmail(email);
     if (!user || !user.isActive) {
+      await bcrypt.compare(password, UNKNOWN_ACCOUNT_HASH);
       res.status(401).json({ message: "Invalid email or password" });
       return;
     }
@@ -95,9 +100,15 @@ export const AuthController = {
       return;
     }
 
-    const { uid, email, picture, name } = decoded;
+    const { uid, picture, name } = decoded;
+    const email = decoded.email?.toLowerCase();
     if (!email) {
       res.status(401).json({ message: "Email not found in Firebase token" });
+      return;
+    }
+    // Firebase can issue tokens for unverified addresses, which would let anyone claim another person's email.
+    if (decoded.email_verified !== true) {
+      res.status(401).json({ message: "Google has not verified this email address" });
       return;
     }
 
@@ -111,6 +122,9 @@ export const AuthController = {
       });
     } else if (!user.firebaseUid) {
       res.status(401).json({ message: "Please login with email and password" });
+      return;
+    } else if (user.firebaseUid !== uid) {
+      res.status(401).json({ message: "This email is linked to a different Google account" });
       return;
     } else if (!user.isActive) {
       res.status(401).json({ message: "Account is deactivated" });

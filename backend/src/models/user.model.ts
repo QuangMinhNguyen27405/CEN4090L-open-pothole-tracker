@@ -10,6 +10,7 @@ export type User = {
   avatarUrl: string | null;
   firebaseUid: string | null;
   isActive: boolean;
+  tokenVersion: number;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -24,6 +25,7 @@ export const USER_COLUMNS = `
   avatar_url AS "avatarUrl",
   firebase_uid AS "firebaseUid",
   is_active AS "isActive",
+  token_version AS "tokenVersion",
   created_at AS "createdAt",
   updated_at AS "updatedAt"`;
 
@@ -48,7 +50,7 @@ export const UserModel = {
   findByEmail: async (email: string): Promise<UserWithPassword | null> => {
     const { rows } = await pool.query<UserWithPassword>(
       `SELECT ${USER_COLUMNS}, password_hash AS "passwordHash"
-       FROM users WHERE email = $1`,
+       FROM users WHERE lower(email) = lower($1)`,
       [email]
     );
     return rows[0] ?? null;
@@ -93,11 +95,13 @@ export const UserModel = {
     return rows[0] ?? null;
   },
 
-  setPassword: async (id: number, passwordHash: string): Promise<void> => {
-    await pool.query(
-      `UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`,
+  setPassword: async (id: number, passwordHash: string): Promise<number> => {
+    const { rows } = await pool.query<{ tokenVersion: number }>(
+      `UPDATE users SET password_hash = $2, token_version = token_version + 1, updated_at = now()
+       WHERE id = $1 RETURNING token_version AS "tokenVersion"`,
       [id, passwordHash]
     );
+    return rows[0]?.tokenVersion ?? 0;
   },
 
   setRole: async (id: number, role: Role): Promise<void> => {

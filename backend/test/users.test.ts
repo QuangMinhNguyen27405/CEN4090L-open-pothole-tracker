@@ -35,6 +35,7 @@ const user = (id: number, overrides: Partial<User> = {}): User => ({
   avatarUrl: null,
   firebaseUid: null,
   isActive: true,
+  tokenVersion: 0,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   ...overrides,
@@ -132,10 +133,11 @@ test("no profile update can change a role", async () => {
 });
 
 test("a user cannot take an email already in use", async () => {
+  mock.method(UserModel, "findByIdWithPassword", async () => withPassword());
   mock.method(UserModel, "findByEmail", async () => ({ ...withPassword(), id: OTHER_ID }));
   const update = mock.method(UserModel, "update", async () => user(SELF_ID));
 
-  const response = await send("PUT", "/me", SELF_ID, { email: "taken@example.test" });
+  const response = await send("PUT", "/me", SELF_ID, { email: "taken@example.test", currentPassword: PASSWORD });
 
   assert.equal(response.status, 400);
   assert.equal(update.mock.callCount(), 0);

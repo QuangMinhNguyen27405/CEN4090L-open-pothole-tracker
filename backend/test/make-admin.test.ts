@@ -11,6 +11,7 @@ const account = (overrides: Partial<UserWithPassword>): UserWithPassword => ({
   avatarUrl: null,
   firebaseUid: null,
   isActive: true,
+  tokenVersion: 0,
   createdAt: new Date(),
   updatedAt: new Date(),
   passwordHash: null,

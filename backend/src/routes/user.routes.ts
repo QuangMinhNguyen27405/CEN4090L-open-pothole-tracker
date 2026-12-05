@@ -6,6 +6,7 @@ import {
   UserController,
 } from "../controllers/user.controller.ts";
 import { authenticate } from "../middleware/auth.middleware.ts";
+import { sensitiveAccountLimit } from "../middleware/rate-limit.middleware.ts";
 import { idParams, validate } from "../middleware/validate.middleware.ts";
 
 export const userRouter = Router();
@@ -17,6 +18,7 @@ userRouter.put(
   "/me/password",
   authenticate,
   validate({ body: ChangePasswordSchema }),
+  sensitiveAccountLimit,
   UserController.changePassword,
 );
 userRouter.get("/me/stats", authenticate, UserController.getMyStats);

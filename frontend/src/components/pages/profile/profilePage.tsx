@@ -22,6 +22,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { userService, type UserStats } from "@/services/userService";
 import { useQuery } from "@tanstack/react-query";
+import ChangePasswordDialog from "./changePasswordDialog";
 
 const ProfilePage = () => {
   const { user, isLoading, logoutMutation, updateProfileMutation } = useAuth();
@@ -30,7 +31,10 @@ const ProfilePage = () => {
   const [formData, setFormData] = useState({
     username: user?.username || "",
     email: user?.email || "",
+    currentPassword: "",
   });
+  const isGoogleAccount = user?.authProvider === "google";
+  const emailChanged = formData.email.trim().toLowerCase() !== (user?.email ?? "").toLowerCase();
 
   const { data: stats } = useQuery<UserStats>({
     queryKey: ["userStats"],
@@ -49,6 +53,7 @@ const ProfilePage = () => {
       setFormData({
         username: user.username,
         email: user.email,
+        currentPassword: "",
       });
     }
   }, [user]);
@@ -62,13 +67,14 @@ const ProfilePage = () => {
   };
 
   const handleSave = () => {
-    const updates: { username?: string; email?: string } = {};
+    const updates: { username?: string; email?: string; currentPassword?: string } = {};
 
     if (formData.username !== user?.username) {
       updates.username = formData.username;
     }
-    if (formData.email !== user?.email) {
+    if (emailChanged) {
       updates.email = formData.email;
+      updates.currentPassword = formData.currentPassword;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -79,6 +85,7 @@ const ProfilePage = () => {
     updateProfileMutation.mutate(updates, {
       onSuccess: () => {
         setIsEditing(false);
+        setFormData((current) => ({ ...current, currentPassword: "" }));
       },
       onError: (error) => {
         const message = axios.isAxiosError<{ message?: string }>(error)
@@ -116,9 +123,6 @@ const ProfilePage = () => {
                     <UserCircleIcon className="h-12 w-12 sm:h-16 sm:w-16 text-primary" />
                   </div>
                 )}
-                <button className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:bg-primary/90 transition-colors">
-                  <CameraIcon className="h-4 w-4" />
-                </button>
               </div>
               <div className="flex-1 text-center sm:text-left space-y-2">
                 <CardTitle className="text-2xl sm:text-3xl">
@@ -187,10 +191,23 @@ const ProfilePage = () => {
                 onChange={(e) =>
                   setFormData({ ...formData, email: e.target.value })
                 }
-                disabled={!isEditing}
+                disabled={!isEditing || isGoogleAccount}
+                aria-describedby={isGoogleAccount ? "email-hint" : undefined}
                 className="text-base"
               />
+              {isGoogleAccount && <p id="email-hint" className="text-xs text-muted-foreground">Your email comes from your Google account.</p>}
             </div>
+
+            {isEditing && emailChanged && !isGoogleAccount && (
+              <div className="space-y-2">
+                <Label htmlFor="email-current-password">Current password</Label>
+                <Input id="email-current-password" type="password" autoComplete="current-password"
+                  value={formData.currentPassword}
+                  onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
+                  aria-describedby="email-password-hint" className="text-base" />
+                <p id="email-password-hint" className="text-xs text-muted-foreground">Enter your password to confirm the new email.</p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label className="flex items-center gap-2">
@@ -263,9 +280,7 @@ const ProfilePage = () => {
             <CardTitle className="text-xl">Settings</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button variant="outline" className="w-full justify-start">
-              Change Password
-            </Button>
+            <ChangePasswordDialog isGoogleAccount={isGoogleAccount} />
             <Button variant="outline" className="w-full justify-start">
               Notification Preferences
             </Button>
