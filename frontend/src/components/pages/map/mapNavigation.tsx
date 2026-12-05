@@ -7,8 +7,9 @@ import { potholeService } from "@/services/potholeService";
 import Direction, { type Place, type RouteOption } from "./direction";
 import LocationDrawer from "./locationDrawer";
 
-export default function MapNavigation({ location, heading, compassControl, cameraControl }: {
+export default function MapNavigation({ location, heading, compassControl, cameraControl, routeTo, onRouteToHandled }: {
   location: Place | null; heading: number | null; compassControl: ReactNode; cameraControl: ReactNode;
+  routeTo: Place | null; onRouteToHandled: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<Place | null>(null);
@@ -28,6 +29,17 @@ export default function MapNavigation({ location, heading, compassControl, camer
   }, []);
   const changeOrigin = (place: Place | null) => { setOrigin(place); setRoutes(null); setDriving(false); };
   const changeDestination = (place: Place | null) => { setDestination(place); setRoutes(null); setDriving(false); };
+
+  useEffect(() => {
+    if (!routeTo) return;
+    const here = current.current.location;
+    setDestination(routeTo);
+    if (here) setOrigin({ ...here, address: "Current Location" });
+    setRoutes(null);
+    setDriving(false);
+    setOpen(true);
+    onRouteToHandled();
+  }, [routeTo, onRouteToHandled]);
 
   useEffect(() => {
     if (!driving) { setWarning(null); setNearbyError(false); return; }

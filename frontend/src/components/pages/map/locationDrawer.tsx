@@ -47,6 +47,7 @@ function PlacesAutocomplete({ label, place, setPlace, currentPosition }: {
   const version = useRef(0);
   const sessionToken = useRef<google.maps.places.AutocompleteSessionToken | undefined>(undefined);
   useEffect(() => () => { version.current++; }, []);
+  useEffect(() => { if (place?.address) setInput(place.address); }, [place?.address]);
   useEffect(() => {
     if (!input || input === place?.address) { setSuggestions([]); return; }
     if (!places) { setError("Address search is loading or unavailable."); return; }

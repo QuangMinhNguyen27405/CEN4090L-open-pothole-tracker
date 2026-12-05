@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/context/auth";
-import { Map as GoogleMap } from "@vis.gl/react-google-maps";
+import { Map as GoogleMap, useMapsLibrary, type MapMouseEvent } from "@vis.gl/react-google-maps";
 import { useTheme } from "@/context/theme";
 import { potholeService, type Pothole } from "@/services/potholeService";
 import PotholeMarker from "./potholeMarker";
@@ -12,6 +12,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import CameraMode from "./cameraMode";
 import { Camera, CameraOff, Compass } from "lucide-react";
 import MapNavigation from "./mapNavigation";
+import { DroppedPinCard, DroppedPinMarker, type DroppedPin } from "./droppedPin";
+import type { Place } from "./direction";
+import { logger } from "@/utils/logger";
 
 const SignInToReport = () => (
   <Tooltip>
@@ -45,6 +48,9 @@ export default function MapPage() {
   const [updatesDisconnected, setUpdatesDisconnected] = useState(false);
   const pendingUpdate = useRef(false);
   const [cameraOn, setCameraOn] = useState(false);
+  const [pin, setPin] = useState<DroppedPin | null>(null);
+  const [routeTo, setRouteTo] = useState<Place | null>(null);
+  const places = useMapsLibrary("places");
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
   useEffect(() => {
@@ -126,6 +132,23 @@ export default function MapPage() {
     return () => window.clearTimeout(timeout);
   }, [showUpdateNotice]);
 
+  const selectPoint = (event: MapMouseEvent) => {
+    const point = event.detail.latLng;
+    if (!point) return;
+    const coordinates = `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+    setPin({ ...point, label: "Dropped pin", address: coordinates });
+    const placeId = event.detail.placeId;
+    if (!placeId || !places) return;
+    // Our card replaces Google's default place popup.
+    event.stop();
+    const place = new places.Place({ id: placeId });
+    place.fetchFields({ fields: ["displayName", "formattedAddress"] })
+      .then(() => setPin((current) => current?.lat === point.lat && current.lng === point.lng
+        ? { ...current, label: place.displayName || current.label, address: place.formattedAddress || current.address }
+        : current))
+      .catch((error: unknown) => logger.error("Place details failed:", error));
+  };
+
   if (!apiKey) {
     return (
       <main className="h-screen flex items-center justify-center">
@@ -156,8 +179,10 @@ export default function MapPage() {
           gestureHandling={"greedy"}
           disableDefaultUI={true}
           colorScheme={theme === "dark" ? "DARK" : "LIGHT"}
+          onClick={selectPoint}
         >
           <CompassMarker position={userLocation} heading={heading} />
+          {pin && <DroppedPinMarker pin={pin} />}
           {potholes.map((pothole) => (
             <PotholeMarker key={pothole._id} pothole={pothole} />
           ))}
@@ -170,7 +195,11 @@ export default function MapPage() {
             Pothole information updated. Map refreshed.
           </div>
         )}
-        <MapNavigation location={hasLocation ? userLocation : null} heading={travelHeading ?? (hasHeading ? heading : null)} compassControl={needsPermission && (
+        {pin && <DroppedPinCard pin={pin} onClose={() => setPin(null)} onDirections={() => {
+          setRouteTo({ lat: pin.lat, lng: pin.lng, address: pin.label === "Dropped pin" ? pin.address : pin.label });
+          setPin(null);
+        }} />}
+        <MapNavigation routeTo={routeTo} onRouteToHandled={() => setRouteTo(null)} location={hasLocation ? userLocation : null} heading={travelHeading ?? (hasHeading ? heading : null)} compassControl={needsPermission && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button aria-label="Enable compass" disabled={compassLoading} onClick={requestPermission} size="lg" className="w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 text-white shadow-lg">
