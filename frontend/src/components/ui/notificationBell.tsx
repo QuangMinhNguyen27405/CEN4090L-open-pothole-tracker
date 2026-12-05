@@ -35,10 +35,10 @@ export default function NotificationBell() {
   const items = inbox.data?.items ?? [];
 
   return (
-    <Popover className="relative mr-4">
+    <Popover className="relative">
       <PopoverButton
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-        className="relative flex h-8 w-8 items-center justify-center rounded-full outline-2 outline-offset-2 outline-solid outline-[var(--primary)] text-foreground">
+        className="relative flex h-8 w-8 items-center justify-center rounded-full border bg-background shadow-xs hover:bg-accent dark:border-input dark:bg-input/30 dark:hover:bg-input/50 outline-2 outline-offset-2 outline-solid outline-[var(--primary)] text-foreground">
         <Bell className="h-[1.1rem] w-[1.1rem]" aria-hidden="true" />
         {unread > 0 && (
           <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-[1.1rem] rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-[1.1rem] text-white">

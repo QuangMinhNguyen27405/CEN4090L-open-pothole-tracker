@@ -22,7 +22,7 @@ const SignInToReport = () => (
     <TooltipTrigger asChild>
       <Button asChild size="lg" className="w-14 h-14 rounded-full shadow-lg">
         <Link to="/login" aria-label="Sign in to report a pothole">
-          <Camera className="h-6 w-6" />
+          <Camera className="size-7" />
         </Link>
       </Button>
     </TooltipTrigger>
@@ -212,18 +212,13 @@ export default function MapPage() {
           setPin(null);
         }} />}
         <MapNavigation routeTo={routeTo} onRouteToHandled={() => setRouteTo(null)} location={hasLocation ? userLocation : null} heading={travelHeading ?? (hasHeading ? heading : null)} compassControl={needsPermission && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button aria-label="Enable compass" disabled={compassLoading} onClick={requestPermission} size="lg" className="w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 text-white shadow-lg">
-                  <Compass className="w-6 h-6" stroke="currentColor" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="left">Enable compass so the map arrow points where your device faces</TooltipContent>
-            </Tooltip>
+            <Button aria-label="Enable compass" disabled={compassLoading} onClick={requestPermission} size="lg" className="w-14 h-14 rounded-full bg-blue-500 hover:bg-blue-600 text-white shadow-lg">
+              <Compass className="size-7" stroke="currentColor" />
+            </Button>
         )} cameraControl={user ? (
             <Button aria-label={cameraOn ? "Turn off camera mode" : "Turn on camera mode"} aria-pressed={cameraOn} onClick={toggleCamera} size="lg"
               className={`w-14 h-14 rounded-full shadow-lg ${cameraOn ? "bg-red-500 hover:bg-red-600 text-white" : ""}`}>
-              {cameraOn ? <CameraOff className="h-6 w-6" /> : <Camera className="h-6 w-6" />}
+              {cameraOn ? <CameraOff className="size-7" /> : <Camera className="size-7" />}
             </Button>
           ) : !isAuthLoading ? <SignInToReport /> : null} />
         <div className="fixed bottom-24 left-4 right-24 z-20 flex max-h-[60vh] flex-col gap-3 overflow-y-auto sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-sm">

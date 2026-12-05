@@ -59,7 +59,7 @@ export const Navbar = () => {
             </DisclosureButton>
           </div>
           <div className="flex flex-1 items-center justify-center sm:items-stretch sm:justify-start">
-            <div className="flex shrink-0 items-center">
+            <div className="hidden shrink-0 items-center sm:flex">
               <Link to="/">
                 <img
                   alt="Open Pothole Map"
@@ -90,7 +90,7 @@ export const Navbar = () => {
               </div>
             </div>
           </div>
-          <div className="flex flex-right inset-y-0 right-0 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+          <div className="flex flex-right inset-y-0 right-0 flex items-center gap-4 pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
             <NotificationBell />
             <ThemeToggle />
             <ProfileDropdown />
@@ -174,7 +174,7 @@ const MobileNavbar = () => {
               </div>
             </div>
           </div>
-          <div className="flex flex-right inset-y-0 right-0 flex items-center pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
+          <div className="flex flex-right inset-y-0 right-0 flex items-center gap-4 pr-2 sm:static sm:inset-auto sm:ml-6 sm:pr-0">
             <NotificationBell />
             <ThemeToggle />
             <ProfileDropdown />
@@ -218,7 +218,7 @@ const ProfileDropdown = () => {
   };
 
   return (
-    <Menu as="div" className="relative ml-3">
+    <Menu as="div" className="relative">
       <MenuButton className="relative flex">
         <span className="absolute -inset-1.5" />
         <span className="sr-only">Open user menu</span>
@@ -249,20 +249,13 @@ const ProfileDropdown = () => {
                 Your profile
               </Link>
             </MenuItem>
-            <MenuItem>
-              <Link
-                to="/profile#settings"
-                className="block px-4 py-2 text-sm text-gray-300 data-focus:bg-white/5 data-focus:outline-hidden">
-                Settings
-              </Link>
-            </MenuItem>
 
             <MenuItem>
               <a
                 href="#"
                 className="block px-4 py-2 text-sm text-gray-300 data-focus:bg-white/5 data-focus:outline-hidden"
                 onClick={handleLogout}>
-                Log Out
+                Sign Out
               </a>
             </MenuItem>
           </>

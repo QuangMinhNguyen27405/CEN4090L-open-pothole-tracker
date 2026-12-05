@@ -144,7 +144,7 @@ const ProfilePage = () => {
                     {user.role === "admin" ? (
                       <ShieldCheckIcon className="h-3 w-3 mr-1" />
                     ) : null}
-                    {user.role}
+                    {user.role === "admin" ? "Admin" : "User"}
                   </Badge>
                 </div>
               </div>

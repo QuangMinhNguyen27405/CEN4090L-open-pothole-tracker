@@ -88,9 +88,9 @@ export default function MapNavigation({ location, heading, compassControl, camer
       onStart={() => { if (routes?.[selectedRoute]) { lastWarning.current = { id: "", time: 0 }; setDriving(true); } }} />
     <div className="fixed bottom-6 right-6 z-20 flex flex-col gap-3">
       {compassControl}
-      {driving && <Button aria-label="Stop driving" onClick={() => setDriving(false)} size="lg" className="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg"><Square className="w-6 h-6" fill="currentColor" /></Button>}
+      {driving && <Button aria-label="Stop driving" onClick={() => setDriving(false)} size="lg" className="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg"><Square className="size-6" fill="currentColor" /></Button>}
       {cameraControl}
-      <Button aria-label="Directions" onClick={() => setOpen(true)} size="lg" className="w-14 h-14 rounded-full bg-foreground hover:bg-foreground/90 text-background shadow-lg"><Navigation className="w-6 h-6" /></Button>
+      <Button aria-label="Directions" onClick={() => setOpen(true)} size="lg" className="w-14 h-14 rounded-full bg-foreground hover:bg-foreground/90 text-background shadow-lg"><Navigation className="size-7" /></Button>
     </div>
     <PotholeToast isVisible={driving && warning !== null} distance={warning?.distance} onDismiss={() => setWarning(null)} />
     {driving && !location && <p role="status" className="fixed top-36 left-4 right-4 z-20 rounded-md bg-popover p-3 text-sm text-popover-foreground shadow-lg sm:left-6 sm:right-auto">Location is unavailable. Enable location access for map following and nearby pothole warnings.</p>}
