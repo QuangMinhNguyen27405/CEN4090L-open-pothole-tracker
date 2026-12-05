@@ -433,8 +433,12 @@ The Python scripts in `training/` prepare data and train the model offline. The 
 | --- | --- |
 | `download_dataset.py` | Download a Roboflow Universe dataset in YOLO format into `training/datasets/`. |
 | `prepare_dataset.py` | Merge the downloaded datasets into `datasets/combined`, remove duplicate images (keeping the test, then validation, then training copy), and convert polygon labels to boxes. |
-| `train.py` | Fine-tune a pretrained YOLO11n model and save the best weights. |
+| `train.py` | Fine-tune a pretrained YOLO11n model on 640-pixel images in batches of 16 (50 epochs by default, stopping early after 15 epochs without improvement) and save the best weights. |
+| `upload_model.py` | Package the best weights of the training run set in `UPLOAD_RUN` (`runs/pothole_e200` for the current model) as a YOLO11n model and, after the user confirms, upload them to a Roboflow dataset version. It stops with an error if Roboflow refuses the upload or the version already has a model. |
 | `utils.py` and `training/.env` | Share configuration and label parsing; hold local settings for the scripts. |
+| `training/runs/` | Keep each training run's settings, per-epoch metrics, plots, and weights. `runs/pothole_e200/weights/best.pt` is the 200-epoch model, which the backend uses through Roboflow. |
+
+The scripts for evaluating the model the way the backend uses it and running it on pictures (pull requests #71 and #72) are on the `feat/training-deploy` branch and are not merged into main.
 
 ## 6. Operating environment
 
@@ -443,7 +447,7 @@ The Python scripts in `training/` prepare data and train the model offline. The 
 - **Backend software:** The API uses Node.js 24 or later with Express 5 and TypeScript. It reads `PORT`, `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `TRUST_PROXY`, and the Roboflow and Firebase settings from environment variables. In production it also reads `FRONTEND_ORIGIN` and the Cloudflare R2 settings that hold pothole photos.
 - **Database software:** Docker Compose runs PostgreSQL 17 with PostGIS 3.5. On a fresh database, it loads the schema from `backend/db/schema.sql`.
 - **Client software:** The app runs in a desktop or mobile browser from the list above. Photo detection needs camera and location APIs in a secure context. The frontend uses React 19, TypeScript, Vite 7, and Tailwind CSS 4. Google Maps needs `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_ID`. In development, a blank `VITE_API_URL` sends `/api` requests to `http://localhost:8000` through the Vite proxy. Other environments need the same routing or an API URL.
-- **Model training software:** The scripts in `training/` use Python 3.12 with Ultralytics YOLO and PyTorch; dataset downloads also use the Roboflow package. Dependencies are listed in `training/requirements.txt`. The scripts read local settings from `training/.env`. A CUDA GPU is recommended for full training; CPU training works but is slow.
+- **Model training software:** The scripts in `training/` use Python 3.12 with Ultralytics YOLO and PyTorch; dataset downloads also use the Roboflow package. Dependencies are listed in `training/requirements.txt`. The scripts read local settings from `training/.env`. A CUDA GPU is recommended for full training; CPU training works but is slow. The 200-epoch run took about 3 hours on a CUDA GPU.
 - **Other components:** Google login needs Firebase Authentication, Firebase Admin, and valid project credentials. The backend needs a connection to PostgreSQL.
 - **Hosting:** `docs/DEPLOYMENT.md` describes a free deployment: the frontend on Vercel, which forwards `/api` to the backend, the backend on a Koyeb free instance built from `backend/Dockerfile`, the database on Neon with PostGIS, and photos in Cloudflare R2.
 
@@ -459,6 +463,6 @@ The Python scripts in `training/` prepare data and train the model offline. The 
 - Confirmation summaries include the viewer's own response when signed in. Confirmation writes do not broadcast updated totals to other open detail views.
 - Address search and directions use the Google Places API (New) and Routes API, because Google no longer enables the older services for new projects. They depend on Google service availability and project configuration. Route guidance and warnings depend on GPS accuracy and available reports; the application cannot guarantee that every road hazard is recorded or warned about.
 - Inference depends on valid Roboflow configuration. Credentials must remain outside version control.
-- The detection model is trained on two public Roboflow Universe pothole datasets, `pothole-jujbl` (CC BY 4.0) and `new-pothole-detection` (Public Domain), merged into one `Pothole` class. Accuracy on the application's own phone captures may differ from accuracy on these datasets.
-- The backend uses the hosted Roboflow model, so a trained model takes effect only after its weights are uploaded and `ROBOFLOW_PROJECT_ID` and `ROBOFLOW_MODEL_VERSION` point to that version.
+- The detection model is trained on two public Roboflow Universe pothole datasets, `pothole-jujbl` (CC BY 4.0) and `new-pothole-detection` (Public Domain), merged into one `Pothole` class. The 200-epoch model reached 0.845 mAP50 on the validation images of these datasets (see the IT report). Accuracy on the application's own phone captures may differ from accuracy on these datasets.
+- The backend uses the hosted Roboflow model, so a trained model takes effect only after its weights are uploaded and `ROBOFLOW_PROJECT_ID` and `ROBOFLOW_MODEL_VERSION` point to that version. `training/upload_model.py` uploads the weights; changing the backend settings is a separate step. The 200-epoch model is uploaded, and the backend points to it.
 - The backend resizes submitted images to fit within 640×480 without enlargement, encodes them as JPEG at quality 75, and applies a 0.6 reporting threshold. Model upload is a separate dependency of the hosted detection service.

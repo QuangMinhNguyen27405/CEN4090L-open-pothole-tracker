@@ -36,7 +36,7 @@ We also use HTML for the page shell and CSS/Tailwind for styling. The Python scr
 | Server-Sent Events (SSE) | Tell open maps when report data changes. |
 | Cloudflare R2 and `@aws-sdk/client-s3` | Store pothole photos in production, where the server's disk is wiped on each deploy. Local development stores them in `backend/uploads`. |
 | Docker, Vercel, Koyeb, and Neon | Package the backend and host the frontend, backend, and database on free plans, as described in `docs/DEPLOYMENT.md`. |
-| Python 3.12, Ultralytics YOLO11, PyTorch, Roboflow SDK, and python-dotenv | Prepare datasets, train and evaluate models, and upload weights outside the running app. |
+| Python 3.12, Ultralytics YOLO11, PyTorch, Roboflow SDK, and python-dotenv | Download and merge datasets, train the detection model, and upload its weights to Roboflow outside the running app. Ultralytics measures each epoch on the validation images. |
 
 For local development, Vite forwards `/api` requests to the backend on port 8000. The app needs configured Google Maps, Firebase, and Roboflow services for their related features. The backend accepts pothole predictions with confidence at least 0.6 and matches a new detection to the nearest report within 10 meters. The public map requests the latest 100 non-rejected reports; driving warnings use a separate nearby search.
 
@@ -64,7 +64,18 @@ Each PostGIS test created a temporary database, loaded the project schema, start
 | FR-14 Role management | Backend unit tests covered admin-only access, search and paging, validation, and each refusal message. The PostGIS test checked the command-line bootstrap, case-insensitive search without password or Firebase data, promotion taking effect on the next request, a notification, an audit row, no change on a repeated request, demotion removing access, refusal to remove the last administrator, and audit rows that outlive deleted accounts without their email. In Chrome, an administrator promoted and demoted a test user and then removed their own access, which returned them to the dashboard. |
 | FR-15 Privacy and legal | Backend tests and a PostGIS test checked data export and account deletion, including keeping reports without the user, removing their confirmations and notifications, and protecting the last administrator. In Chrome, the Privacy Policy and Terms of Use opened from the footer and sign-up page, the export downloaded, and deletion returned to the dashboard with a confirmation message. |
 
-We also ran the offline Python scripts. The dataset preparation run produced **7,848 training images, 2,635 validation images, 1,327 test images, and 29,209 boxes**. A one-epoch CPU training run saved model weights. Checks of invalid settings, simulated evaluation results, sample predictions, and upload settings completed as recorded. These runs checked the scripts; they did not measure the accuracy of a fully trained pothole model.
+We also ran the offline Python scripts. The dataset preparation run merged the two Roboflow datasets (2,771 and 9,240 images), removed 201 duplicate images, and produced **7,848 training images, 2,635 validation images, 1,327 test images, and 29,209 boxes**. A one-epoch CPU run first checked that `train.py` saves weights. We then fine-tuned YOLO11n on a CUDA GPU with 640-pixel images, batches of 16, and seed 0, once for 50 epochs and once for 200 epochs. Both runs are saved in `training/runs/` with their settings, per-epoch metrics, plots, and weights. The table shows the saved best weights of each run on the 2,635 validation images.
+
+| Run | Epochs | Training time | Precision | Recall | mAP50 | mAP50-95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pothole` | 50 | 47 minutes | 0.790 | 0.715 | 0.788 | 0.467 |
+| `pothole_e200` | 200 (best at epoch 198) | 2 hours 59 minutes | 0.856 | 0.763 | 0.845 | 0.564 |
+
+The 200-epoch run was better on every measure; mAP50-95 rose from 0.467 to 0.564. Early stopping (15 epochs without improvement) never triggered, but mAP50-95 rose only from 0.553 to 0.564 over the last 50 epochs. Training also used the validation images to pick the best weights, so these numbers are somewhat optimistic. We have not recorded results on the test images, with the backend's 640×480 resizing and 0.6 threshold, or on the app's own phone captures.
+
+We ran `upload_model.py` with placeholder Roboflow settings. It packaged the 200-epoch weights as `yolov11n` with the one `Pothole` class, asked for confirmation, uploaded nothing when we answered no, and left no files in the run folder. It stopped with a clear message for missing Roboflow settings, a model version that is not a number, and command-line arguments. We uploaded the 200-epoch model to Roboflow and pointed the backend's `ROBOFLOW_PROJECT_ID` and `ROBOFLOW_MODEL_VERSION` to it.
+
+Earlier checks of invalid settings, simulated evaluation results, sample predictions, and upload settings also completed. The evaluation and prediction scripts they covered (pull requests #71 and #72) are on the `feat/training-deploy` branch and are not merged into main. `upload_model.py` replaces the upload script from pull request #73.
 
 ## 4. Execution-Based Non-Functional Testing
 
@@ -98,7 +109,7 @@ We used pull requests and team walkthroughs to review changes. We also compared 
 | Authorization and validation | Detection writes require sign-in. Image attachment checks ownership or admin access. Admin review routes require an admin. Inputs are checked before database writes. |
 | Location behavior | The backend uses a 10-meter report match. Driving warnings request nearby reports within 200 meters, then use current distance and heading to choose a warning. |
 | Database setup | A new Compose database loads `schema.sql`. Existing databases use the numbered migrations for later schema changes. |
-| Training and inference | The app calls a hosted Roboflow model. The offline training scripts prepare weights separately, so the configured hosted model determines what the app uses. |
+| Training and inference | The app calls a hosted Roboflow model. The offline training scripts prepare weights separately, so the configured hosted model determines what the app uses. The 200-epoch weights in `training/runs/pothole_e200/` are uploaded to Roboflow, and the backend's `ROBOFLOW_PROJECT_ID` and `ROBOFLOW_MODEL_VERSION` point to that version. `training/upload_model.py` does the upload after asking for confirmation. |
 | NFR-02 Privacy | We reviewed the capture code for its permission explanation, camera-track cleanup, and submitted-image handling. |
 | NFR-07 Accessibility | We reviewed keyboard controls, dialog focus handling, status messages, and image fallback text in the frontend. |
 | NFR-09 Visual consistency | We reviewed shared components, light/dark theme styles, marker presentation, and responsive layout rules. |
